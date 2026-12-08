@@ -16,7 +16,10 @@ RUN uv sync --frozen --no-dev
 # Copy source
 COPY . .
 
+# Put the venv on PATH so uvicorn is available without `uv run`
+ENV PATH="/app/.venv/bin:$PATH"
+
 # Cloud Run sets $PORT; default to 8080 to match Cloud Run's default
 ENV PORT=8080
 
-CMD uv run uvicorn app:app --host 0.0.0.0 --port ${PORT:-8080}
+CMD uvicorn app:app --host 0.0.0.0 --port ${PORT:-8080}
