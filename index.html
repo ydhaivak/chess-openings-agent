@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Opening Coach</title>
+
+    <!-- chess.js: legal move generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+    <!-- chessboard.js: board rendering -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css"
+    />
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+
+    <style>
+      body { font-family: system-ui, sans-serif; padding: 2rem; }
+      #board { width: 480px; }
+      #fen { margin-top: 1rem; font-family: monospace; word-break: break-all; }
+      #health-btn { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
+      #health-out { margin-top: 0.75rem; font-family: monospace; white-space: pre; }
+    </style>
+  </head>
+  <body>
+    <h2>Opening Coach – board test</h2>
+    <div id="board"></div>
+    <div id="fen"></div>
+    <button id="health-btn">Check /health</button>
+    <div id="health-out"></div>
+
+    <script>
+      const game = new Chess();
+
+      function onDragStart(source, piece) {
+        // Only allow the side to move; don't pick up pieces after game over
+        if (game.game_over()) return false;
+        if (game.turn() === 'w' && piece.startsWith('b')) return false;
+        if (game.turn() === 'b' && piece.startsWith('w')) return false;
+      }
+
+      function onDrop(source, target) {
+        const move = game.move({ from: source, to: target, promotion: 'q' });
+        if (move === null) return 'snapback';
+        document.getElementById('fen').textContent = 'FEN: ' + game.fen();
+      }
+
+      function onSnapEnd() {
+        board.position(game.fen());
+      }
+
+      const board = Chessboard('board', {
+        draggable: true,
+        position: 'start',
+        onDragStart,
+        onDrop,
+        onSnapEnd,
+      });
+
+      document.getElementById('fen').textContent = 'FEN: ' + game.fen();
+
+      document.getElementById('health-btn').addEventListener('click', async () => {
+        const out = document.getElementById('health-out');
+        out.textContent = 'Calling /health…';
+        try {
+          const res = await fetch('/health');
+          const data = await res.json();
+          out.textContent = JSON.stringify(data, null, 2);
+        } catch (e) {
+          out.textContent = 'Error: ' + e.message;
+        }
+      });
+    </script>
+  </body>
+</html>
