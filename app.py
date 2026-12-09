@@ -172,6 +172,16 @@ class AnalyzeRequest(BaseModel):
     user_color: str          # "white" or "black"
     fen_before: str
     move_uci: str
+    mode: str = "both"       # "both" or "sparring"
+
+
+@app.get("/opening/{opening_id}")
+def get_opening(opening_id: str):
+    """Return opening summary and defining moves for the frontend info card."""
+    info = coach.get_opening_info(opening_id)
+    if info is None:
+        raise HTTPException(status_code=404, detail=f"Unknown opening: {opening_id}")
+    return info
 
 
 @app.post("/analyze")
@@ -182,6 +192,7 @@ def analyze(request: AnalyzeRequest):
             request.user_color,
             request.fen_before,
             request.move_uci,
+            request.mode,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

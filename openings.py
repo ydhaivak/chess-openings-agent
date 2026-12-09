@@ -13,6 +13,8 @@ import random
 from pathlib import Path
 from typing import Optional
 
+import chess
+
 _DATA = Path(__file__).parent / "data"
 _tree: dict = {}
 _names: dict = {}
@@ -35,8 +37,15 @@ def _ensure_loaded() -> None:
 
 
 def _epd(fen: str) -> str:
-    """Strip move counters from a FEN to get the EPD key."""
-    return " ".join(fen.split()[:4])
+    """Normalize a FEN to its EPD key using python-chess.
+
+    chess.js always writes the en passant square after a double pawn push even
+    when no capture is legal (e.g. 'd3' after 1.d4).  python-chess board.epd()
+    only sets the ep square when at least one enemy pawn can actually capture,
+    matching the keys built by the cache script.  Using board.epd() here keeps
+    the lookup in sync with the tree regardless of which client sent the FEN.
+    """
+    return chess.Board(fen).epd()
 
 
 # ---------------------------------------------------------------------------

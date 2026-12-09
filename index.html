@@ -20,12 +20,14 @@
   --accent2: #c47c3a;
   --border:  rgba(139,69,19,.22);
 
-  --main-line:   #2d6a4f;
-  --sideline:    #1a5ca0;
-  --rare:        #b56010;
-  --out-of-book: #6b7280;
-  --mistake:     #c05000;
-  --blunder:     #9b1c1c;
+  --main-line:    #2d6a4f;
+  --sideline:     #1a5ca0;
+  --rare:         #b56010;
+  --out-of-book:  #6b7280;
+  --mistake:      #c05000;
+  --blunder:      #9b1c1c;
+  --on-plan:      #1a7a4a;
+  --diff-order:   #7a5a14;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -223,12 +225,14 @@ select {
   border-radius: 10px;
   color: #fff;
 }
-.badge-main_line   { background: var(--main-line); }
-.badge-sideline    { background: var(--sideline); }
-.badge-rare        { background: var(--rare); }
-.badge-out_of_book { background: var(--out-of-book); }
-.badge-mistake     { background: var(--mistake); }
-.badge-blunder     { background: var(--blunder); }
+.badge-main_line      { background: var(--main-line); }
+.badge-sideline       { background: var(--sideline); }
+.badge-rare           { background: var(--rare); }
+.badge-out_of_book    { background: var(--out-of-book); }
+.badge-mistake        { background: var(--mistake); }
+.badge-blunder        { background: var(--blunder); }
+.badge-on_plan        { background: var(--on-plan); }
+.badge-different_order { background: var(--diff-order); }
 
 .card-pct  { font-size: .78rem; font-style: italic; color: var(--muted); }
 .card-op   { font-size: .78rem; color: var(--accent2); font-style: italic; margin-bottom: 3px; }
@@ -283,6 +287,52 @@ select {
   border-radius: 3px;
   cursor: pointer;
 }
+
+/* ── Opening info card ───────────────────────────────────── */
+#opening-info-card {
+  background: #fffdf8;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 2px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  box-shadow: 1px 2px 7px rgba(0,0,0,.09);
+  font-size: .84rem;
+}
+.oi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 3px;
+}
+.oi-name { font-weight: bold; font-size: .95rem; color: var(--accent); }
+.oi-line {
+  font-family: 'Courier New', monospace;
+  font-size: .8rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.oi-rows { margin-bottom: 8px; }
+.oi-row  { display: flex; gap: 8px; margin-bottom: 3px; }
+.oi-label {
+  font-weight: bold; font-size: .7rem; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--muted); min-width: 68px; padding-top: 2px; flex-shrink: 0;
+}
+#oi-progress {
+  display: flex; flex-wrap: wrap; gap: 5px;
+  font-family: 'Courier New', monospace; font-size: .78rem;
+  padding-top: 6px; border-top: 1px solid var(--border);
+}
+.seq-step { display: inline-flex; align-items: center; gap: 1px; }
+.seq-done   { color: var(--on-plan); }
+.seq-next   { color: var(--accent); font-weight: bold; }
+.seq-future { color: #c0b8a8; }
+#show-line-btn {
+  font-family: Georgia, serif; font-size: .76rem;
+  padding: 3px 9px; border: 1px solid var(--accent);
+  border-radius: 3px; background: #fff; color: var(--accent); cursor: pointer;
+}
+#show-line-btn:disabled { opacity: .45; cursor: default; }
 
 /* ── Responsive ───────────────────────────────────────────── */
 @media (max-width: 760px) {
@@ -348,6 +398,19 @@ select {
   </div>
 
   <div class="right">
+    <div id="opening-info-card" style="display:none">
+      <div class="oi-header">
+        <span class="oi-name" id="oi-name"></span>
+        <button id="show-line-btn" onclick="showLine()">Show me the line &#9654;</button>
+      </div>
+      <div class="oi-line" id="oi-line"></div>
+      <div class="oi-rows">
+        <div class="oi-row"><span class="oi-label">Idea</span><span id="oi-idea"></span></div>
+        <div class="oi-row"><span class="oi-label">Plan</span><span id="oi-plan-text"></span></div>
+        <div class="oi-row"><span class="oi-label">Watch out</span><span id="oi-watch"></span></div>
+      </div>
+      <div id="oi-progress"></div>
+    </div>
     <div id="coach-feed"></div>
   </div>
 </div>
@@ -379,9 +442,14 @@ const OPENINGS = {
 };
 
 const BADGE_LABEL = {
-  main_line: "Main Line", sideline: "Sideline",
-  rare: "Rare",           out_of_book: "Off Book",
-  mistake: "Mistake",     blunder: "Blunder",
+  main_line:      "Main Line",
+  sideline:       "Sideline",
+  rare:           "Rare",
+  out_of_book:    "Off Book",
+  mistake:        "Mistake",
+  blunder:        "Blunder",
+  on_plan:        "On Plan",
+  different_order:"Different Order",
 };
 
 // ── App state ────────────────────────────────────────────────────────────────
@@ -395,17 +463,23 @@ let state = {
 };
 // Sparring generation counter — incremented on restart/undo to cancel stale callbacks.
 let _spGen = 0;
+// Line-animation generation counter — incremented on restart to cancel in-progress animation.
+let _lineGen = 0;
+// Opening info fetched from /opening/{id}
+let _openingInfo = null;
 
 // ── Init / restart ───────────────────────────────────────────────────────────
 function getOpeningId() { return document.getElementById("op-select").value; }
 
 function init() {
   _spGen++;
+  _lineGen++;
   const id = getOpeningId();
   state.opening     = OPENINGS[id];
   state.locked      = false;
   state.movesPlayed = 0;
   state.leftBook    = false;
+  _openingInfo      = null;
 
   game = new Chess();
 
@@ -424,6 +498,25 @@ function init() {
   document.getElementById("coach-feed").innerHTML = "";
   document.getElementById("move-list").textContent = "";
   document.getElementById("oob-banner").style.display = "none";
+  document.getElementById("opening-info-card").style.display = "none";
+  document.getElementById("oi-progress").innerHTML = "";
+
+  // Fetch opening info card
+  fetch("/opening/" + id)
+    .then(function(r) { return r.json(); })
+    .then(function(info) {
+      _openingInfo = info;
+      document.getElementById("oi-name").textContent      = state.opening.name;
+      document.getElementById("oi-line").textContent      = info.line;
+      document.getElementById("oi-idea").textContent      = info.idea;
+      document.getElementById("oi-plan-text").textContent = info.plan;
+      document.getElementById("oi-watch").textContent     = info.watch_out;
+      document.getElementById("opening-info-card").style.display = "block";
+      var btn = document.getElementById("show-line-btn");
+      if (btn) btn.disabled = false;
+      updateProgressTracker();
+    })
+    .catch(function() {});   // non-fatal if endpoint unavailable
 
   // In Sparring mode the computer moves first when user is Black
   if (state.mode === "sparring" && state.opening.color === "black") {
@@ -465,6 +558,7 @@ function onDrop(source, target) {
   var moverColor = mv.color === "w" ? "white" : "black";
   state.movesPlayed++;
   updateMoveList();
+  updateProgressTracker();
   triggerAnalyze(fenBefore, uci, moverColor);
 
   if (state.mode === "sparring") scheduleComputer(750);
@@ -481,12 +575,14 @@ function needsPromotion(source, target) {
 // ── Undo ─────────────────────────────────────────────────────────────────────
 function undoMove() {
   if (state.locked) return;
-  _spGen++;  // cancel any pending sparring callbacks
+  _spGen++;   // cancel any pending sparring callbacks
+  _lineGen++; // cancel any in-progress line animation
   var n = state.mode === "sparring" ? 2 : 1;
   for (var i = 0; i < n; i++) game.undo();
   state.movesPlayed = Math.max(0, state.movesPlayed - n);
   board.position(game.fen());
   updateMoveList();
+  updateProgressTracker();
   clearArrows();
   var feed = document.getElementById("coach-feed");
   for (var j = 0; j < n; j++) {
@@ -524,6 +620,7 @@ function runComputer(gen) {
       state.movesPlayed++;
       board.position(game.fen());
       updateMoveList();
+      updateProgressTracker();
       triggerAnalyze(fenBefore, uci, compColor);
       return;
     }
@@ -550,6 +647,7 @@ function runComputer(gen) {
     state.movesPlayed++;
     board.position(game.fen());
     updateMoveList();
+    updateProgressTracker();
     triggerAnalyze(fenBefore, uci, compColor);
   })
   .catch(function() { state.locked = false; });
@@ -568,6 +666,7 @@ function triggerAnalyze(fenBefore, moveUci, moverColor) {
       user_color: state.opening.color,
       fen_before: fenBefore,
       move_uci:   moveUci,
+      mode:       state.mode,
     }),
   })
   .then(function(r) {
@@ -609,12 +708,15 @@ function addNoteCard(result, moverColor) {
   var c = result.coach;
   var card = el("div", { className: "note-card" });
 
+  // badge: use result.move.badge when set, fall back to move.class
+  var displayBadge = result.move.badge || result.move.class;
+
   // header: move san + badge + game-frequency %
   var head = el("div", { className: "card-head" });
   head.appendChild(el("span", { className: "card-move", textContent: result.move.san }));
   head.appendChild(el("span", {
-    className: "badge badge-" + result.move.class,
-    textContent: BADGE_LABEL[result.move.class] || result.move.class,
+    className: "badge badge-" + displayBadge,
+    textContent: BADGE_LABEL[displayBadge] || displayBadge,
   }));
   if (result.move.share_pct > 0) {
     head.appendChild(el("span", {
@@ -644,8 +746,11 @@ function addNoteCard(result, moverColor) {
   var altArrows  = result.arrows.filter(function(a) { return a.kind === "alternative"; });
   var nextArrows = result.arrows.filter(function(a) { return a.kind === "next_move"; });
 
-  if (c.better_alternatives && c.better_alternatives.length > 0) {
-    card.appendChild(chipsRow("Better was:", c.better_alternatives, "alt",  altArrows));
+  // "Better was:" only on moves that warrant alternatives
+  var showAlts = ["mistake", "blunder", "rare", "out_of_book", "different_order"]
+    .indexOf(displayBadge) >= 0;
+  if (showAlts && c.better_alternatives && c.better_alternatives.length > 0) {
+    card.appendChild(chipsRow("Better was:", c.better_alternatives, "alt", altArrows));
   }
   if (c.next_moves && c.next_moves.length > 0) {
     card.appendChild(chipsRow("Next ideas:", c.next_moves, "next", nextArrows));
@@ -747,6 +852,73 @@ function clearArrows() {
   document.getElementById("arrow-svg").querySelectorAll("line").forEach(function(l) {
     l.remove();
   });
+}
+
+// ── Progress tracker ──────────────────────────────────────────────────────────
+function updateProgressTracker() {
+  var progress = document.getElementById("oi-progress");
+  if (!_openingInfo || !progress) return;
+
+  var history = game.history({verbose: true});
+  var def  = _openingInfo.defining_moves;      // UCI
+  var sans = _openingInfo.defining_moves_san;  // SAN
+
+  // Count consecutive defining moves followed from the start
+  var n = 0;
+  for (var i = 0; i < def.length && i < history.length; i++) {
+    var h = history[i];
+    var uci = h.from + h.to + (h.promotion || "");
+    if (uci === def[i]) n++;
+    else break;
+  }
+
+  var html = "";
+  for (var i = 0; i < sans.length; i++) {
+    if (i < n) {
+      html += '<span class="seq-step seq-done">&#10003;' + sans[i] + '</span>';
+    } else if (i === n) {
+      html += '<span class="seq-step seq-next">&rarr;' + sans[i] + '</span>';
+    } else {
+      html += '<span class="seq-step seq-future">' + sans[i] + '</span>';
+    }
+  }
+  if (n >= def.length) {
+    html += '<span class="seq-step seq-done" style="margin-left:4px;font-family:Georgia,serif;font-size:.8rem">sequence complete</span>';
+  }
+  progress.innerHTML = html;
+}
+
+// ── Show me the line ──────────────────────────────────────────────────────────
+function showLine() {
+  if (!_openingInfo) return;
+  _lineGen++;
+  var gen = _lineGen;
+  var def = _openingInfo.defining_moves;
+  var tempGame = new Chess();
+  var i = 0;
+  var btn = document.getElementById("show-line-btn");
+  if (btn) btn.disabled = true;
+  state.locked = true;
+
+  function step() {
+    if (gen !== _lineGen) { state.locked = false; return; }
+    if (i < def.length) {
+      var uci = def[i];
+      tempGame.move({ from: uci.slice(0, 2), to: uci.slice(2, 4),
+                      promotion: uci.length > 4 ? uci[4] : undefined });
+      board.position(tempGame.fen(), false);
+      i++;
+      setTimeout(step, 650);
+    } else {
+      setTimeout(function() {
+        if (gen !== _lineGen) return;
+        board.position(game.fen());
+        state.locked = false;
+        if (btn) btn.disabled = false;
+      }, 1500);
+    }
+  }
+  step();
 }
 
 // ── Tiny DOM helper ───────────────────────────────────────────────────────────

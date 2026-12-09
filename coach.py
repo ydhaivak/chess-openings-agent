@@ -42,14 +42,54 @@ MAX_GUARDRAIL_RETRIES = 2
 
 DEFINING_MOVES: dict[str, list[str]] = {
     "italian_game":   ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"],
-    "scotch_game":    ["e2e4", "e7e5", "g1f3", "b8c6", "d2d4"],
-    "london_system":  ["d2d4", "d7d5", "g1f3", "g8f6", "c1f4"],
+    "scotch_game":    ["e2e4", "e7e5", "g1f3", "b8c6", "d2d4", "e5d4", "f3d4"],
+    "london_system":  ["d2d4", "d7d5", "c1f4"],
     "queens_gambit":  ["d2d4", "d7d5", "c2c4"],
     "vienna_game":    ["e2e4", "e7e5", "b1c3"],
-    "caro_kann":      ["e2e4", "c7c6"],
-    "scandinavian":   ["e2e4", "d7d5"],
-    "french_defense": ["e2e4", "e7e6"],
+    "caro_kann":      ["e2e4", "c7c6", "d2d4", "d7d5"],
+    "scandinavian":   ["e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "d5a5"],
+    "french_defense": ["e2e4", "e7e6", "d2d4", "d7d5"],
 }
+
+# ---------------------------------------------------------------------------
+# Opening info (lazy-loaded from data/openings_info.json)
+# ---------------------------------------------------------------------------
+
+_openings_info: Optional[dict] = None
+
+
+def _ensure_openings_info() -> dict:
+    global _openings_info
+    if _openings_info is None:
+        path = Path(__file__).parent / "data" / "openings_info.json"
+        with open(path) as f:
+            _openings_info = json.load(f)
+    return _openings_info
+
+
+def _defining_sans(opening_id: str) -> list[str]:
+    """Return SAN of each defining move, computed fresh from the UCI list."""
+    board = chess.Board()
+    sans: list[str] = []
+    for uci in DEFINING_MOVES.get(opening_id, []):
+        m = chess.Move.from_uci(uci)
+        sans.append(board.san(m))
+        board.push(m)
+    return sans
+
+
+def get_opening_info(opening_id: str) -> Optional[dict]:
+    """Return opening summary + defining moves for the /opening/{id} endpoint."""
+    info = _ensure_openings_info()
+    op = info.get(opening_id)
+    if op is None:
+        return None
+    return {
+        **op,
+        "defining_moves":     DEFINING_MOVES.get(opening_id, []),
+        "defining_moves_san": _defining_sans(opening_id),
+    }
+
 
 # ---------------------------------------------------------------------------
 # SAN regex — prose scanning for hallucinated moves.
@@ -289,6 +329,7 @@ def gather_facts(opening_id: str, user_color: str, fen_before: str, move_uci: st
     book_alts = [m for m in book_before.get("moves", [])[:5] if m["uci"] != move_uci]
 
     return {
+        "opening_id":         opening_id,
         "move_san":           move_san,
         "move_uci":           move_uci,
         "fen_before":         fen_before,
@@ -320,6 +361,10 @@ def gather_facts(opening_id: str, user_color: str, fen_before: str, move_uci: st
         "book_replies":      book_after.get("moves", [])[:5],
         # Repertoire
         "repertoire": rep,
+        # Filled in by analyze() after gather_facts returns
+        "mode":          "both",
+        "is_user_move":  True,
+        "opening_info":  {},
     }
 
 
@@ -327,17 +372,31 @@ def gather_facts(opening_id: str, user_color: str, fen_before: str, move_uci: st
 # Stage 2: coach_draft  (Gemini, STRUCTURED OUTPUT)
 # ---------------------------------------------------------------------------
 
-def _coach_system(facts: dict) -> str:
+def build_coach_instructions(facts: dict) -> str:
+    """Build the system prompt for the coach LLM call.
+
+    Incorporates: opening summary (idea / plan / watch-out), user color,
+    mode (both_sides vs sparring), and whether the move was made by the
+    user or the opponent.  Called once per analyze() request.
+    """
     op      = facts["opening"]
     op_name = op.get("name") or "this opening"
     eco     = op.get("eco") or ""
     stm     = facts["side_that_moved"]
     stn     = facts["side_to_move_next"]
 
+    # --- Mover description depends on mode ---
+    if facts["mode"] == "sparring":
+        mover_desc = "You just played" if facts["is_user_move"] else "Your opponent just played"
+        next_desc  = "you" if not facts["is_user_move"] else "your opponent"
+    else:
+        mover_desc = f"{stm.capitalize()} just played"
+        next_desc  = stn
+
     cand_alts = facts["candidate_alternatives"]
     cand_next = facts["candidate_next_moves"]
-    alt_str   = _fmt_cands(cand_alts)  if cand_alts  else "(none in book or engine)"
-    next_str  = _fmt_cands(cand_next)  if cand_next  else "(none in book or engine)"
+    alt_str   = _fmt_cands(cand_alts) if cand_alts else "(none in book or engine)"
+    next_str  = _fmt_cands(cand_next) if cand_next else "(none in book or engine)"
 
     pv_str = " ".join(facts.get("pv_after_sans", [])[:4]) or "not available"
 
@@ -354,33 +413,51 @@ def _coach_system(facts: dict) -> str:
     else:
         quality = "The position is roughly balanced."
 
-    show_alts = facts["move_class"] in ("blunder", "mistake", "rare", "out_of_book")
-
-    # Repertoire note
     rep = facts.get("repertoire", {})
+    show_alts = (
+        facts["move_class"] in ("blunder", "mistake", "rare", "out_of_book")
+        or rep.get("deviated", False)
+    )
+
+    # --- Repertoire note ---
     rep_note = ""
     if rep.get("deviated") and rep.get("expected_san"):
+        opening_id  = facts.get("opening_id", "")
+        oi          = facts.get("opening_info", {})
+        opening_ref = oi.get("line") or op_name
         rep_note = (
             f"\n## Repertoire note\n"
-            f"{stm.capitalize()} deviated from the {op_name} sequence. "
-            f"The standard move here would have been {rep['expected_san']}. "
-            f"Briefly mention this in your explanation — say what the typical move is and why.\n"
+            f"This move deviates from the {op_name} sequence. "
+            f"The opening typically plays {rep['expected_san']} here ({opening_ref}). "
+            f"Mention this in your explanation: say exactly which move the opening calls for and why.\n"
         )
     elif rep.get("in_sequence") and rep.get("next_san"):
         rep_note = (
             f"\n## Repertoire note\n"
-            f"We are still in the opening sequence. "
-            f"After {facts['move_san']}, the typical next move in {op_name} is {rep['next_san']}. "
+            f"This move follows the {op_name} sequence. "
+            f"The typical next move in this line is {rep['next_san']}. "
             f"You may mention this in your plan if it fits naturally.\n"
         )
 
-    return f"""You are a friendly chess coach for beginners.
+    # --- Opening summary section ---
+    oi = facts.get("opening_info", {})
+    opening_summary = ""
+    if oi:
+        opening_summary = (
+            f"\n## Opening you are studying: {op_name}\n"
+            f"Line: {oi.get('line', '')}\n"
+            f"Idea: {oi.get('idea', '')}\n"
+            f"Plan: {oi.get('plan', '')}\n"
+            f"Watch out: {oi.get('watch_out', '')}\n"
+        )
 
-## Positions and sides
-{stm.capitalize()} just played: {facts['move_san']}
+    return f"""You are a friendly chess coach for beginners.
+{opening_summary}
+## This move
+{mover_desc}: {facts['move_san']}
   Position BEFORE the move (fen_before): {facts['fen_before']}
   Position AFTER  the move (fen_after):  {facts['fen_after']}
-It is now {stn.capitalize()}'s turn to move.
+It is now {next_desc}'s turn to move.
 
 ## Ground truth — do NOT contradict these facts
 Opening: {op_name}{' (' + eco + ')' if eco else ''}
@@ -414,7 +491,7 @@ Write a beginner coaching comment as JSON:
 
 def coach_draft(facts: dict, feedback: Optional[list[str]] = None) -> tuple[CoachDraft, dict]:
     """Call Gemini for a coaching draft. Returns (CoachDraft, usage_info)."""
-    messages = [{"role": "system", "content": _coach_system(facts)}]
+    messages = [{"role": "system", "content": build_coach_instructions(facts)}]
     if feedback:
         messages.append({
             "role": "user",
@@ -702,7 +779,8 @@ def _extract_usage(resp) -> dict:
 # Top-level pipeline
 # ---------------------------------------------------------------------------
 
-def analyze(opening_id: str, user_color: str, fen_before: str, move_uci: str) -> dict:
+def analyze(opening_id: str, user_color: str, fen_before: str, move_uci: str,
+            mode: str = "both") -> dict:
     """Full pipeline: Facts → Coach → Guardrails → Critic → Response."""
     t0 = time.time()
     total_tokens = 0
@@ -715,6 +793,11 @@ def analyze(opening_id: str, user_color: str, fen_before: str, move_uci: str) ->
 
     # --- Stage 1 ---
     facts = gather_facts(opening_id, user_color, fen_before, move_uci)
+
+    # Augment facts with request-level context for build_coach_instructions
+    facts["mode"]         = mode
+    facts["is_user_move"] = (facts["mover_is_white"] == (user_color == "white"))
+    facts["opening_info"] = get_opening_info(opening_id) or {}
 
     # --- Stage 2: initial draft ---
     draft, usage = coach_draft(facts)
@@ -794,13 +877,29 @@ def analyze(opening_id: str, user_color: str, fen_before: str, move_uci: str) ->
         "latency_ms":                int((time.time() - t0) * 1000),
     }
 
+    # --- Badge: on_plan / different_order override the standard class badge ---
+    rep = facts["repertoire"]
+    if rep.get("deviated"):
+        badge = "different_order"
+    elif (rep.get("in_sequence") and not rep.get("deviated")
+          and facts["move_class"] not in ("blunder", "mistake")):
+        badge = "on_plan"
+    else:
+        badge = None   # frontend falls back to move_class
+
     return {
-        "opening":      facts["opening"],
-        "move":         {"san": facts["move_san"], "class": facts["move_class"], "share_pct": facts["share_pct"]},
+        "opening":    facts["opening"],
+        "move":       {
+            "san":       facts["move_san"],
+            "class":     facts["move_class"],
+            "share_pct": facts["share_pct"],
+            "badge":     badge,
+        },
         "eval":         {"before": facts["eval_before_mover"], "after": facts["eval_after_mover"], "drop": facts["eval_drop"]},
         "coach":        draft.model_dump(),
         "arrows":       arrows,
         "book_replies": facts["book_replies"],
+        "repertoire":   rep,
         "meta":         meta,
     }
 

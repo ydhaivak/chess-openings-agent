@@ -1,0 +1,58 @@
+{
+  "italian_game": {
+    "color": "white",
+    "line": "1.e4 e5 2.Nf3 Nc6 3.Bc4",
+    "idea": "Develop fast and aim the bishop at f7, Black\u2019s weakest point.",
+    "plan": "Castle, then build the center with c3 and d4.",
+    "watch_out": "After 3...Nd4, don\u2019t grab the e5 pawn with Nxe5 \u2014 4...Qg5 wins material."
+  },
+  "scotch_game": {
+    "color": "white",
+    "line": "1.e4 e5 2.Nf3 Nc6 3.d4 exd4 4.Nxd4",
+    "idea": "Open the center right away for easy piece play.",
+    "plan": "Develop quickly, castle, and use your space advantage.",
+    "watch_out": "Your knight on d4 can become a target; keep it protected or retreat it in time."
+  },
+  "london_system": {
+    "color": "white",
+    "line": "1.d4 d5 2.Bf4, then e3, Nf3, c3, Bd3, Nbd2",
+    "idea": "The same solid setup works against almost anything Black plays.",
+    "plan": "Build the pawn triangle (d4-e3-c3), castle, then push in the center or on the kingside.",
+    "watch_out": "Black\u2019s ...c5 and ...Qb6 attacks b2; know how to defend it (usually Qb3 or Nd2)."
+  },
+  "queens_gambit": {
+    "color": "white",
+    "line": "1.d4 d5 2.c4",
+    "idea": "Offer the c-pawn to pull Black\u2019s d-pawn away from the center.",
+    "plan": "If 2...dxc4, play e3 or e4 and win the pawn back with your bishop.",
+    "watch_out": "2...e5 (the Albin Countergambit) is full of tricks; don\u2019t play on autopilot."
+  },
+  "vienna_game": {
+    "color": "white",
+    "line": "1.e4 e5 2.Nc3",
+    "idea": "Support e4 and prepare an f4 pawn push for kingside play.",
+    "plan": "Bc4 or f4, quick development, kingside attack.",
+    "watch_out": "After 2...Nf6 3.f4, Black\u2019s strongest reply is 3...d5; don\u2019t get surprised."
+  },
+  "caro_kann": {
+    "color": "black",
+    "line": "1.e4 c6 2.d4 d5",
+    "idea": "Solid defense: support d5 with c6, then get the light-squared bishop out before playing ...e6.",
+    "plan": "...Bf5, then ...e6, then ...c5 in the Advance Variation; ...dxe4 then ...Bf5 against 3.Nc3.",
+    "watch_out": "In the Advance Variation, White can chase your bishop with g4 and h4; give it an escape square first."
+  },
+  "scandinavian": {
+    "color": "black",
+    "line": "1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5",
+    "idea": "Challenge e4 immediately and develop fast, even though the queen moves early.",
+    "plan": "...Nf6, ...Bf5 or ...Bg4, ...c6, ...e6.",
+    "watch_out": "White will try to chase your queen; keep it on safe squares like a5 or d6."
+  },
+  "french_defense": {
+    "color": "black",
+    "line": "1.e4 e6 2.d4 d5",
+    "idea": "Build a solid pawn chain and attack White\u2019s center from behind it.",
+    "plan": "Hit d4 with ...c5, and attack e5 with ...f6.",
+    "watch_out": "Your light-squared bishop is blocked by e6; plan how to activate it (...b6 and ...Ba6, or ...Bd7)."
+  }
+}

@@ -48,20 +48,20 @@ OPENINGS = [
     {"name": "Italian Game",         "user_color": chess.WHITE,
      "moves": ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"]},
     {"name": "Scotch Game",          "user_color": chess.WHITE,
-     "moves": ["e2e4", "e7e5", "g1f3", "b8c6", "d2d4"]},
+     "moves": ["e2e4", "e7e5", "g1f3", "b8c6", "d2d4", "e5d4", "f3d4"]},
     {"name": "London System",        "user_color": chess.WHITE,
-     "moves": ["d2d4", "d7d5", "g1f3", "g8f6", "c1f4"]},
+     "moves": ["d2d4", "d7d5", "c1f4"]},
     {"name": "Queen's Gambit",       "user_color": chess.WHITE,
      "moves": ["d2d4", "d7d5", "c2c4"]},
     {"name": "Vienna Game",          "user_color": chess.WHITE,
      "moves": ["e2e4", "e7e5", "b1c3"]},
     # Black openings (user plays Black)
     {"name": "Caro-Kann Defense",    "user_color": chess.BLACK,
-     "moves": ["e2e4", "c7c6"]},
+     "moves": ["e2e4", "c7c6", "d2d4", "d7d5"]},
     {"name": "Scandinavian Defense", "user_color": chess.BLACK,
-     "moves": ["e2e4", "d7d5"]},
+     "moves": ["e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "d5a5"]},
     {"name": "French Defense",       "user_color": chess.BLACK,
-     "moves": ["e2e4", "e7e6"]},
+     "moves": ["e2e4", "e7e6", "d2d4", "d7d5"]},
 ]
 
 # ---------------------------------------------------------------------------
