@@ -161,6 +161,44 @@ def parse_moves(data: dict) -> list[dict]:
     return result
 
 # ---------------------------------------------------------------------------
+# Path positions (ply 0 through len(defining_moves)-1)
+# ---------------------------------------------------------------------------
+
+def add_path_positions(opening: dict, token: str, tree: dict) -> int:
+    """Add every position along the opening's defining-move sequence to tree.
+
+    Walks from the starting position (ply 0) up to but not including the
+    final defining position (which explore_opening will handle as its BFS
+    root).  Returns the number of new positions added.
+    """
+    board = chess.Board()
+    added = 0
+
+    for uci in opening["moves"]:
+        epd = board.epd()
+        if epd not in tree:
+            data = fetch(board.fen(), token)
+            if data is None:
+                print("Stopping — auth error.", file=sys.stderr)
+                sys.exit(1)
+            opening_info = data.get("opening") or {}
+            tree[epd] = {
+                "total_games": data["white"] + data["draws"] + data["black"],
+                "opening_name": opening_info.get("name"),
+                "moves": parse_moves(data),
+            }
+            added += 1
+            print(
+                f"\r  {opening['name']} (path): {added} positions | {request_count} req total",
+                end="", flush=True,
+            )
+        board.push_uci(uci)
+
+    print()
+    return added
+
+
+# ---------------------------------------------------------------------------
 # BFS tree exploration
 # ---------------------------------------------------------------------------
 
@@ -279,6 +317,7 @@ def main() -> None:
 
     for opening in OPENINGS:
         print(f"\n--- {opening['name']} ---")
+        add_path_positions(opening, token, tree)
         n = explore_opening(opening, token, tree)
         per_opening[opening["name"]] = n
 

@@ -57,36 +57,40 @@ def close_engine() -> None:
 # Public API
 # ---------------------------------------------------------------------------
 
-def evaluate(fen: str, depth: int = 12) -> dict:
+def evaluate(fen: str, depth: int = 12, multipv: int = 1) -> dict:
     """Return Stockfish's evaluation of a position.
 
-    Returns:
-        score_cp    – centipawns from White's perspective (None if forced mate)
-        mate        – moves to mate (positive = White mates; None if not forced)
-        best_move_san – best move in Standard Algebraic Notation
-        best_move_uci – best move in UCI notation
-        pv_sans     – first 4 half-moves of the principal variation as SAN list
+    When multipv == 1 (default) returns the same dict as before.
+    When multipv > 1, also includes a 'candidates' list of dicts
+    [{san, uci, score_cp, mate}, ...] for the top N moves.
+
+    score_cp / mate are always from White's perspective.
     """
     board = chess.Board(fen)
     eng = get_engine()
 
     with _engine_lock:
-        info = eng.analyse(board, chess.engine.Limit(depth=depth))
+        raw = eng.analyse(board, chess.engine.Limit(depth=depth), multipv=multipv)
 
+    # multipv=1 → single dict; multipv>1 → list of dicts
+    infos: list = raw if isinstance(raw, list) else [raw]
+    if not infos:
+        return {"score_cp": None, "mate": None,
+                "best_move_san": "", "best_move_uci": "", "pv_sans": []}
+
+    # Main line is infos[0]
+    info = infos[0]
     score = info["score"].white()
     if score.is_mate():
-        score_cp = None
-        mate = score.mate()
+        score_cp, mate = None, score.mate()
     else:
-        score_cp = score.score()
-        mate = None
+        score_cp, mate = score.score(), None
 
     pv = info.get("pv", [])
     best_move = pv[0] if pv else None
     best_move_san = board.san(best_move) if best_move else ""
     best_move_uci = best_move.uci() if best_move else ""
 
-    # Convert principal variation to SAN (up to 4 half-moves)
     pv_sans: list[str] = []
     pv_board = board.copy()
     for m in pv[:4]:
@@ -96,10 +100,28 @@ def evaluate(fen: str, depth: int = 12) -> dict:
         except Exception:
             break
 
-    return {
+    result = {
         "score_cp": score_cp,
         "mate": mate,
         "best_move_san": best_move_san,
         "best_move_uci": best_move_uci,
         "pv_sans": pv_sans,
     }
+
+    if multipv > 1:
+        candidates: list[dict] = []
+        for inf in infos:
+            pv_i = inf.get("pv", [])
+            m_i = pv_i[0] if pv_i else None
+            if not m_i:
+                continue
+            s_i = inf["score"].white()
+            candidates.append({
+                "san":      board.san(m_i),
+                "uci":      m_i.uci(),
+                "score_cp": s_i.score() if not s_i.is_mate() else None,
+                "mate":     s_i.mate()  if s_i.is_mate()     else None,
+            })
+        result["candidates"] = candidates
+
+    return result

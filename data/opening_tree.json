@@ -1,4 +1,574 @@
 {
+  "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -": {
+    "total_games": 4346615891,
+    "opening_name": null,
+    "moves": [
+      {
+        "san": "e4",
+        "uci": "e2e4",
+        "games": 2701945381,
+        "pct": 62.5,
+        "white": 1334321081,
+        "draws": 114176304,
+        "black": 1253447996
+      },
+      {
+        "san": "d4",
+        "uci": "d2d4",
+        "games": 1081704411,
+        "pct": 25.0,
+        "white": 544167302,
+        "draws": 48941648,
+        "black": 488595461
+      },
+      {
+        "san": "c4",
+        "uci": "c2c4",
+        "games": 140135472,
+        "pct": 3.2,
+        "white": 71043251,
+        "draws": 6481283,
+        "black": 62610938
+      },
+      {
+        "san": "Nf3",
+        "uci": "g1f3",
+        "games": 126780238,
+        "pct": 2.9,
+        "white": 64156185,
+        "draws": 6018729,
+        "black": 56605324
+      },
+      {
+        "san": "e3",
+        "uci": "e2e3",
+        "games": 66085820,
+        "pct": 1.5,
+        "white": 30690126,
+        "draws": 2719661,
+        "black": 32676033
+      },
+      {
+        "san": "g3",
+        "uci": "g2g3",
+        "games": 49558260,
+        "pct": 1.1,
+        "white": 24073194,
+        "draws": 2275855,
+        "black": 23209211
+      },
+      {
+        "san": "b3",
+        "uci": "b2b3",
+        "games": 44274213,
+        "pct": 1.0,
+        "white": 21901606,
+        "draws": 1928510,
+        "black": 20444097
+      },
+      {
+        "san": "f4",
+        "uci": "f2f4",
+        "games": 40203479,
+        "pct": 0.9,
+        "white": 19920935,
+        "draws": 1728903,
+        "black": 18553641
+      },
+      {
+        "san": "d3",
+        "uci": "d2d3",
+        "games": 21527479,
+        "pct": 0.5,
+        "white": 9902667,
+        "draws": 977399,
+        "black": 10647413
+      },
+      {
+        "san": "b4",
+        "uci": "b2b4",
+        "games": 19633606,
+        "pct": 0.5,
+        "white": 10108531,
+        "draws": 828962,
+        "black": 8696113
+      },
+      {
+        "san": "Nc3",
+        "uci": "b1c3",
+        "games": 16771763,
+        "pct": 0.4,
+        "white": 8104897,
+        "draws": 737696,
+        "black": 7929170
+      },
+      {
+        "san": "g4",
+        "uci": "g2g4",
+        "games": 12326755,
+        "pct": 0.3,
+        "white": 5981522,
+        "draws": 474735,
+        "black": 5870498
+      }
+    ]
+  },
+  "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -": {
+    "total_games": 2701945398,
+    "opening_name": "King's Pawn Game",
+    "moves": [
+      {
+        "san": "e5",
+        "uci": "e7e5",
+        "games": 1165385958,
+        "pct": 43.3,
+        "white": 593581897,
+        "draws": 47737322,
+        "black": 524066739
+      },
+      {
+        "san": "c5",
+        "uci": "c7c5",
+        "games": 507450224,
+        "pct": 18.9,
+        "white": 241582122,
+        "draws": 21671205,
+        "black": 244196897
+      },
+      {
+        "san": "e6",
+        "uci": "e7e6",
+        "games": 268283632,
+        "pct": 10.0,
+        "white": 128575135,
+        "draws": 11813159,
+        "black": 127895338
+      },
+      {
+        "san": "d5",
+        "uci": "d7d5",
+        "games": 244306939,
+        "pct": 9.1,
+        "white": 119446207,
+        "draws": 10628477,
+        "black": 114232255
+      },
+      {
+        "san": "c6",
+        "uci": "c7c6",
+        "games": 195320312,
+        "pct": 7.3,
+        "white": 92163518,
+        "draws": 8976439,
+        "black": 94180355
+      },
+      {
+        "san": "d6",
+        "uci": "d7d6",
+        "games": 92773269,
+        "pct": 3.4,
+        "white": 45580779,
+        "draws": 3977613,
+        "black": 43214877
+      },
+      {
+        "san": "g6",
+        "uci": "g7g6",
+        "games": 75922208,
+        "pct": 2.8,
+        "white": 37147800,
+        "draws": 3220560,
+        "black": 35553848
+      },
+      {
+        "san": "b6",
+        "uci": "b7b6",
+        "games": 50233291,
+        "pct": 1.9,
+        "white": 25182826,
+        "draws": 1972275,
+        "black": 23078190
+      },
+      {
+        "san": "Nf6",
+        "uci": "g8f6",
+        "games": 39316861,
+        "pct": 1.5,
+        "white": 18813406,
+        "draws": 1723557,
+        "black": 18779898
+      },
+      {
+        "san": "Nc6",
+        "uci": "b8c6",
+        "games": 39096798,
+        "pct": 1.5,
+        "white": 19547136,
+        "draws": 1564921,
+        "black": 17984741
+      },
+      {
+        "san": "a6",
+        "uci": "a7a6",
+        "games": 7047614,
+        "pct": 0.3,
+        "white": 3566465,
+        "draws": 271451,
+        "black": 3209698
+      },
+      {
+        "san": "f5",
+        "uci": "f7f5",
+        "games": 4786387,
+        "pct": 0.2,
+        "white": 2473446,
+        "draws": 160150,
+        "black": 2152791
+      }
+    ]
+  },
+  "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -": {
+    "total_games": 1163856520,
+    "opening_name": "King's Pawn Game",
+    "moves": [
+      {
+        "san": "Nf3",
+        "uci": "g1f3",
+        "games": 736635897,
+        "pct": 63.9,
+        "white": 376257633,
+        "draws": 31087275,
+        "black": 329290989
+      },
+      {
+        "san": "Bc4",
+        "uci": "f1c4",
+        "games": 127493179,
+        "pct": 11.1,
+        "white": 64921017,
+        "draws": 4979032,
+        "black": 57593130
+      },
+      {
+        "san": "f4",
+        "uci": "f2f4",
+        "games": 78144196,
+        "pct": 6.8,
+        "white": 41144729,
+        "draws": 2587838,
+        "black": 34411629
+      },
+      {
+        "san": "d4",
+        "uci": "d2d4",
+        "games": 69384049,
+        "pct": 6.0,
+        "white": 36213546,
+        "draws": 2597916,
+        "black": 30572587
+      },
+      {
+        "san": "Nc3",
+        "uci": "b1c3",
+        "games": 65239620,
+        "pct": 5.7,
+        "white": 33362980,
+        "draws": 2675443,
+        "black": 29201197
+      },
+      {
+        "san": "d3",
+        "uci": "d2d3",
+        "games": 27710624,
+        "pct": 2.4,
+        "white": 13143041,
+        "draws": 1229533,
+        "black": 13338050
+      },
+      {
+        "san": "Qh5",
+        "uci": "d1h5",
+        "games": 20761113,
+        "pct": 1.8,
+        "white": 10289075,
+        "draws": 872163,
+        "black": 9599875
+      },
+      {
+        "san": "Qf3",
+        "uci": "d1f3",
+        "games": 10548692,
+        "pct": 0.9,
+        "white": 5120443,
+        "draws": 440680,
+        "black": 4987569
+      },
+      {
+        "san": "c3",
+        "uci": "c2c3",
+        "games": 7844961,
+        "pct": 0.7,
+        "white": 3848468,
+        "draws": 303453,
+        "black": 3693040
+      },
+      {
+        "san": "c4",
+        "uci": "c2c4",
+        "games": 3956371,
+        "pct": 0.3,
+        "white": 1901817,
+        "draws": 180332,
+        "black": 1874222
+      },
+      {
+        "san": "g3",
+        "uci": "g2g3",
+        "games": 2927385,
+        "pct": 0.3,
+        "white": 1401738,
+        "draws": 123477,
+        "black": 1402170
+      },
+      {
+        "san": "f3",
+        "uci": "f2f3",
+        "games": 2469842,
+        "pct": 0.2,
+        "white": 977916,
+        "draws": 105504,
+        "black": 1386422
+      }
+    ]
+  },
+  "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -": {
+    "total_games": 736583226,
+    "opening_name": "King's Knight Opening",
+    "moves": [
+      {
+        "san": "Nc6",
+        "uci": "b8c6",
+        "games": 474367902,
+        "pct": 64.7,
+        "white": 241186001,
+        "draws": 20237725,
+        "black": 212944176
+      },
+      {
+        "san": "d6",
+        "uci": "d7d6",
+        "games": 114038637,
+        "pct": 15.5,
+        "white": 58555663,
+        "draws": 5040766,
+        "black": 50442208
+      },
+      {
+        "san": "Nf6",
+        "uci": "g8f6",
+        "games": 80103760,
+        "pct": 10.9,
+        "white": 40478959,
+        "draws": 3305053,
+        "black": 36319748
+      },
+      {
+        "san": "Bc5",
+        "uci": "f8c5",
+        "games": 18974728,
+        "pct": 2.6,
+        "white": 9995445,
+        "draws": 648176,
+        "black": 8331107
+      },
+      {
+        "san": "d5",
+        "uci": "d7d5",
+        "games": 14145190,
+        "pct": 1.9,
+        "white": 6863351,
+        "draws": 532999,
+        "black": 6748840
+      },
+      {
+        "san": "Qf6",
+        "uci": "d8f6",
+        "games": 14117353,
+        "pct": 1.9,
+        "white": 7238923,
+        "draws": 542627,
+        "black": 6335803
+      },
+      {
+        "san": "f5",
+        "uci": "f7f5",
+        "games": 5858277,
+        "pct": 0.8,
+        "white": 2877917,
+        "draws": 196570,
+        "black": 2783790
+      },
+      {
+        "san": "f6",
+        "uci": "f7f6",
+        "games": 5737408,
+        "pct": 0.8,
+        "white": 3482965,
+        "draws": 216766,
+        "black": 2037677
+      },
+      {
+        "san": "Bd6",
+        "uci": "f8d6",
+        "games": 2628563,
+        "pct": 0.4,
+        "white": 1487790,
+        "draws": 92987,
+        "black": 1047786
+      },
+      {
+        "san": "c6",
+        "uci": "c7c6",
+        "games": 1622374,
+        "pct": 0.2,
+        "white": 887979,
+        "draws": 58927,
+        "black": 675468
+      },
+      {
+        "san": "Qe7",
+        "uci": "d8e7",
+        "games": 1516475,
+        "pct": 0.2,
+        "white": 803018,
+        "draws": 57780,
+        "black": 655677
+      },
+      {
+        "san": "c5",
+        "uci": "c7c5",
+        "games": 553597,
+        "pct": 0.1,
+        "white": 322818,
+        "draws": 20513,
+        "black": 210266
+      }
+    ]
+  },
+  "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -": {
+    "total_games": 482183609,
+    "opening_name": "King's Knight Opening: Normal Variation",
+    "moves": [
+      {
+        "san": "Bc4",
+        "uci": "f1c4",
+        "games": 204830466,
+        "pct": 42.6,
+        "white": 103893436,
+        "draws": 8176853,
+        "black": 92760177
+      },
+      {
+        "san": "Bb5",
+        "uci": "f1b5",
+        "games": 112317509,
+        "pct": 23.3,
+        "white": 57696926,
+        "draws": 5084915,
+        "black": 49535668
+      },
+      {
+        "san": "d4",
+        "uci": "d2d4",
+        "games": 85452383,
+        "pct": 17.8,
+        "white": 45303365,
+        "draws": 3779548,
+        "black": 36369470
+      },
+      {
+        "san": "Nc3",
+        "uci": "b1c3",
+        "games": 47066808,
+        "pct": 9.8,
+        "white": 22747143,
+        "draws": 2159820,
+        "black": 22159845
+      },
+      {
+        "san": "c3",
+        "uci": "c2c3",
+        "games": 17058365,
+        "pct": 3.5,
+        "white": 8544703,
+        "draws": 669511,
+        "black": 7844151
+      },
+      {
+        "san": "d3",
+        "uci": "d2d3",
+        "games": 5280507,
+        "pct": 1.1,
+        "white": 2408040,
+        "draws": 239651,
+        "black": 2632816
+      },
+      {
+        "san": "Be2",
+        "uci": "f1e2",
+        "games": 2174087,
+        "pct": 0.5,
+        "white": 1047850,
+        "draws": 95984,
+        "black": 1030253
+      },
+      {
+        "san": "a3",
+        "uci": "a2a3",
+        "games": 1902046,
+        "pct": 0.4,
+        "white": 914349,
+        "draws": 82312,
+        "black": 905385
+      },
+      {
+        "san": "g3",
+        "uci": "g2g3",
+        "games": 1695726,
+        "pct": 0.4,
+        "white": 785420,
+        "draws": 72921,
+        "black": 837385
+      },
+      {
+        "san": "b3",
+        "uci": "b2b3",
+        "games": 1233254,
+        "pct": 0.3,
+        "white": 558134,
+        "draws": 48046,
+        "black": 627074
+      },
+      {
+        "san": "h3",
+        "uci": "h2h3",
+        "games": 1129524,
+        "pct": 0.2,
+        "white": 539587,
+        "draws": 50399,
+        "black": 539538
+      },
+      {
+        "san": "c4",
+        "uci": "c2c4",
+        "games": 981783,
+        "pct": 0.2,
+        "white": 455457,
+        "draws": 43625,
+        "black": 482701
+      }
+    ]
+  },
   "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq -": {
     "total_games": 218947141,
     "opening_name": "Italian Game",
@@ -44237,6 +44807,462 @@
         "white": 772,
         "draws": 79,
         "black": 761
+      }
+    ]
+  },
+  "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq -": {
+    "total_games": 1081704443,
+    "opening_name": "Queen's Pawn Game",
+    "moves": [
+      {
+        "san": "d5",
+        "uci": "d7d5",
+        "games": 488046154,
+        "pct": 45.4,
+        "white": 251137616,
+        "draws": 22386851,
+        "black": 214521687
+      },
+      {
+        "san": "Nf6",
+        "uci": "g8f6",
+        "games": 217330050,
+        "pct": 20.2,
+        "white": 105087030,
+        "draws": 10437948,
+        "black": 101805072
+      },
+      {
+        "san": "e6",
+        "uci": "e7e6",
+        "games": 102851889,
+        "pct": 9.6,
+        "white": 52495868,
+        "draws": 4464758,
+        "black": 45891263
+      },
+      {
+        "san": "e5",
+        "uci": "e7e5",
+        "games": 59567226,
+        "pct": 5.5,
+        "white": 29157273,
+        "draws": 2249591,
+        "black": 28160362
+      },
+      {
+        "san": "g6",
+        "uci": "g7g6",
+        "games": 47181637,
+        "pct": 4.4,
+        "white": 23216101,
+        "draws": 2090039,
+        "black": 21875497
+      },
+      {
+        "san": "c5",
+        "uci": "c7c5",
+        "games": 37614959,
+        "pct": 3.5,
+        "white": 17985008,
+        "draws": 1563410,
+        "black": 18066541
+      },
+      {
+        "san": "d6",
+        "uci": "d7d6",
+        "games": 35386767,
+        "pct": 3.3,
+        "white": 17498202,
+        "draws": 1609499,
+        "black": 16279066
+      },
+      {
+        "san": "c6",
+        "uci": "c7c6",
+        "games": 35261184,
+        "pct": 3.3,
+        "white": 17728596,
+        "draws": 1673688,
+        "black": 15858900
+      },
+      {
+        "san": "f5",
+        "uci": "f7f5",
+        "games": 21644143,
+        "pct": 2.0,
+        "white": 10820141,
+        "draws": 938246,
+        "black": 9885756
+      },
+      {
+        "san": "b6",
+        "uci": "b7b6",
+        "games": 19288563,
+        "pct": 1.8,
+        "white": 9728936,
+        "draws": 799533,
+        "black": 8760094
+      },
+      {
+        "san": "Nc6",
+        "uci": "b8c6",
+        "games": 8223830,
+        "pct": 0.8,
+        "white": 4348362,
+        "draws": 343280,
+        "black": 3532188
+      },
+      {
+        "san": "a6",
+        "uci": "a7a6",
+        "games": 2078137,
+        "pct": 0.2,
+        "white": 1070031,
+        "draws": 86153,
+        "black": 921953
+      }
+    ]
+  },
+  "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq -": {
+    "total_games": 487472190,
+    "opening_name": "Queen's Pawn Game",
+    "moves": [
+      {
+        "san": "c4",
+        "uci": "c2c4",
+        "games": 190479605,
+        "pct": 39.4,
+        "white": 100174173,
+        "draws": 8670796,
+        "black": 81634636
+      },
+      {
+        "san": "Bf4",
+        "uci": "c1f4",
+        "games": 94203468,
+        "pct": 19.5,
+        "white": 48476118,
+        "draws": 4334034,
+        "black": 41393316
+      },
+      {
+        "san": "Nf3",
+        "uci": "g1f3",
+        "games": 81274329,
+        "pct": 16.8,
+        "white": 41756341,
+        "draws": 3962516,
+        "black": 35555472
+      },
+      {
+        "san": "e3",
+        "uci": "e2e3",
+        "games": 46996808,
+        "pct": 9.7,
+        "white": 23397674,
+        "draws": 2172216,
+        "black": 21426918
+      },
+      {
+        "san": "Nc3",
+        "uci": "b1c3",
+        "games": 32432849,
+        "pct": 6.7,
+        "white": 16097025,
+        "draws": 1385686,
+        "black": 14950138
+      },
+      {
+        "san": "e4",
+        "uci": "e2e4",
+        "games": 12735773,
+        "pct": 2.6,
+        "white": 6570937,
+        "draws": 462365,
+        "black": 5702471
+      },
+      {
+        "san": "Bg5",
+        "uci": "c1g5",
+        "games": 8060696,
+        "pct": 1.7,
+        "white": 4297174,
+        "draws": 340758,
+        "black": 3422764
+      },
+      {
+        "san": "c3",
+        "uci": "c2c3",
+        "games": 6174271,
+        "pct": 1.3,
+        "white": 2972622,
+        "draws": 306143,
+        "black": 2895506
+      },
+      {
+        "san": "g3",
+        "uci": "g2g3",
+        "games": 4387536,
+        "pct": 0.9,
+        "white": 2194610,
+        "draws": 213458,
+        "black": 1979468
+      },
+      {
+        "san": "f4",
+        "uci": "f2f4",
+        "games": 3096435,
+        "pct": 0.6,
+        "white": 1573244,
+        "draws": 150760,
+        "black": 1372431
+      },
+      {
+        "san": "h3",
+        "uci": "h2h3",
+        "games": 2230050,
+        "pct": 0.5,
+        "white": 1095373,
+        "draws": 106018,
+        "black": 1028659
+      },
+      {
+        "san": "f3",
+        "uci": "f2f3",
+        "games": 1148160,
+        "pct": 0.2,
+        "white": 514393,
+        "draws": 48753,
+        "black": 585014
+      }
+    ]
+  },
+  "rnbqkbnr/ppp1pppp/8/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq -": {
+    "total_games": 97852125,
+    "opening_name": "Queen's Pawn Game: Zukertort Variation",
+    "moves": [
+      {
+        "san": "Nf6",
+        "uci": "g8f6",
+        "games": 28153368,
+        "pct": 29.1,
+        "white": 14146032,
+        "draws": 1481565,
+        "black": 12525771
+      },
+      {
+        "san": "Nc6",
+        "uci": "b8c6",
+        "games": 21105640,
+        "pct": 21.8,
+        "white": 11173914,
+        "draws": 928742,
+        "black": 9002984
+      },
+      {
+        "san": "e6",
+        "uci": "e7e6",
+        "games": 15956506,
+        "pct": 16.5,
+        "white": 8221501,
+        "draws": 789000,
+        "black": 6946005
+      },
+      {
+        "san": "Bf5",
+        "uci": "c8f5",
+        "games": 9754852,
+        "pct": 10.1,
+        "white": 4889699,
+        "draws": 459728,
+        "black": 4405425
+      },
+      {
+        "san": "c6",
+        "uci": "c7c6",
+        "games": 6899690,
+        "pct": 7.1,
+        "white": 3464290,
+        "draws": 387079,
+        "black": 3048321
+      },
+      {
+        "san": "Bg4",
+        "uci": "c8g4",
+        "games": 5623192,
+        "pct": 5.8,
+        "white": 2880902,
+        "draws": 253472,
+        "black": 2488818
+      },
+      {
+        "san": "c5",
+        "uci": "c7c5",
+        "games": 5566832,
+        "pct": 5.7,
+        "white": 2764249,
+        "draws": 248108,
+        "black": 2554475
+      },
+      {
+        "san": "g6",
+        "uci": "g7g6",
+        "games": 1323419,
+        "pct": 1.4,
+        "white": 677098,
+        "draws": 63681,
+        "black": 582640
+      },
+      {
+        "san": "f6",
+        "uci": "f7f6",
+        "games": 961410,
+        "pct": 1.0,
+        "white": 526606,
+        "draws": 38110,
+        "black": 396694
+      },
+      {
+        "san": "h6",
+        "uci": "h7h6",
+        "games": 738310,
+        "pct": 0.8,
+        "white": 384790,
+        "draws": 34275,
+        "black": 319245
+      },
+      {
+        "san": "f5",
+        "uci": "f7f5",
+        "games": 515337,
+        "pct": 0.5,
+        "white": 258330,
+        "draws": 25992,
+        "black": 231015
+      },
+      {
+        "san": "e5",
+        "uci": "e7e5",
+        "games": 312314,
+        "pct": 0.3,
+        "white": 175320,
+        "draws": 11995,
+        "black": 124999
+      }
+    ]
+  },
+  "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq -": {
+    "total_games": 38908338,
+    "opening_name": "Queen's Pawn Game: Symmetrical Variation",
+    "moves": [
+      {
+        "san": "Bf4",
+        "uci": "c1f4",
+        "games": 9484178,
+        "pct": 24.5,
+        "white": 4813504,
+        "draws": 519657,
+        "black": 4151017
+      },
+      {
+        "san": "e3",
+        "uci": "e2e3",
+        "games": 8741829,
+        "pct": 22.6,
+        "white": 4350082,
+        "draws": 442448,
+        "black": 3949299
+      },
+      {
+        "san": "c4",
+        "uci": "c2c4",
+        "games": 7056459,
+        "pct": 18.2,
+        "white": 3689037,
+        "draws": 376129,
+        "black": 2991293
+      },
+      {
+        "san": "g3",
+        "uci": "g2g3",
+        "games": 3936962,
+        "pct": 10.2,
+        "white": 2013799,
+        "draws": 230852,
+        "black": 1692311
+      },
+      {
+        "san": "Bg5",
+        "uci": "c1g5",
+        "games": 3666070,
+        "pct": 9.5,
+        "white": 1823272,
+        "draws": 192953,
+        "black": 1649845
+      },
+      {
+        "san": "Nc3",
+        "uci": "b1c3",
+        "games": 3050603,
+        "pct": 7.9,
+        "white": 1392388,
+        "draws": 138835,
+        "black": 1519380
+      },
+      {
+        "san": "c3",
+        "uci": "c2c3",
+        "games": 1010026,
+        "pct": 2.6,
+        "white": 497382,
+        "draws": 61511,
+        "black": 451133
+      },
+      {
+        "san": "h3",
+        "uci": "h2h3",
+        "games": 703004,
+        "pct": 1.8,
+        "white": 338915,
+        "draws": 37381,
+        "black": 326708
+      },
+      {
+        "san": "Nbd2",
+        "uci": "b1d2",
+        "games": 484584,
+        "pct": 1.3,
+        "white": 242033,
+        "draws": 23948,
+        "black": 218603
+      },
+      {
+        "san": "b3",
+        "uci": "b2b3",
+        "games": 296070,
+        "pct": 0.8,
+        "white": 144398,
+        "draws": 14876,
+        "black": 136796
+      },
+      {
+        "san": "a3",
+        "uci": "a2a3",
+        "games": 172674,
+        "pct": 0.4,
+        "white": 85359,
+        "draws": 8621,
+        "black": 78694
+      },
+      {
+        "san": "Ne5",
+        "uci": "f3e5",
+        "games": 131494,
+        "pct": 0.3,
+        "white": 56076,
+        "draws": 5675,
+        "black": 69743
       }
     ]
   },

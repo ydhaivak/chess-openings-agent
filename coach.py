@@ -8,13 +8,15 @@ Stage 4  critic_review()    – Gemini, separate prompt, STRUCTURED OUTPUT (Gene
 
 Move vocabulary (keep this straight throughout):
   fen_before        – position BEFORE the move; side_that_moved is to move here
-  fen_after         – position AFTER the move;  side_to_move_next is to move here
+  fen_after         – position AFTER  the move; side_to_move_next is to move here
   better_alternatives – moves side_that_moved COULD HAVE PLAYED in fen_before
   next_moves          – good moves for side_to_move_next in fen_after
 """
 
+import json
 import re
 import time
+from pathlib import Path
 from typing import Optional
 
 import chess
@@ -28,31 +30,132 @@ import openings
 # Constants
 # ---------------------------------------------------------------------------
 
-MODEL = "vertex_ai/gemini-3.5-flash-lite"
-VERTEX_LOCATION = "global"
-MISTAKE_CP = 150
-BLUNDER_CP = 300
+MODEL            = "vertex_ai/gemini-3.5-flash-lite"
+VERTEX_LOCATION  = "global"
+MISTAKE_CP       = 150
+BLUNDER_CP       = 300
 MAX_GUARDRAIL_RETRIES = 2
 
-# Matches SAN move tokens in prose.  Bare pawn pushes (e4, d5) are excluded —
-# they appear constantly as square references ("control the e4 square") and
-# generate too many false positives.  We catch:
-#   • piece moves:    Nf6, Bxc4, Qd1xd4, Rxe8+
-#   • pawn captures:  exd5, dxc4=Q
-#   • castling:       O-O, O-O-O
-#   • pawn pushes only when preceded by a move number: 1.e4 or 2...d5
+# ---------------------------------------------------------------------------
+# Opening definitions (defining-move sequences, one entry per opening id)
+# ---------------------------------------------------------------------------
+
+DEFINING_MOVES: dict[str, list[str]] = {
+    "italian_game":   ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"],
+    "scotch_game":    ["e2e4", "e7e5", "g1f3", "b8c6", "d2d4"],
+    "london_system":  ["d2d4", "d7d5", "g1f3", "g8f6", "c1f4"],
+    "queens_gambit":  ["d2d4", "d7d5", "c2c4"],
+    "vienna_game":    ["e2e4", "e7e5", "b1c3"],
+    "caro_kann":      ["e2e4", "c7c6"],
+    "scandinavian":   ["e2e4", "d7d5"],
+    "french_defense": ["e2e4", "e7e6"],
+}
+
+# ---------------------------------------------------------------------------
+# SAN regex — prose scanning for hallucinated moves.
+# Bare pawn pushes (e4, d5) are excluded; they read as square references.
+# We catch: piece moves, pawn captures, castling, and pawn pushes that
+# immediately follow a move-number annotation (1.e4 / 2...d5).
+# ---------------------------------------------------------------------------
+
 _SAN_RE = re.compile(
     r"(?:"
-    r"(?:(?<=\d\.)|(?<=\.\.\.))[a-h][1-8](?:=[QRBN])?[+#]?"  # e.g. 1.e4 / 2...d5
-    r"|\b[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?"  # piece moves
-    r"|\b[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?"                  # pawn captures
-    r"|\bO-O-O[+#]?|\bO-O[+#]?"                               # castling
+    r"(?:(?<=\d\.)|(?<=\.\.\.))[a-h][1-8](?:=[QRBN])?[+#]?"   # 1.e4 / 2...d5
+    r"|\b[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?"   # piece moves
+    r"|\b[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?"                   # pawn captures
+    r"|\bO-O-O[+#]?|\bO-O[+#]?"                                # castling
     r")"
 )
-_OPENING_RE = re.compile(
-    r"\b([A-Z][a-z]+(?:\s+[A-Za-z\-]+)*\s+"
-    r"(?:Game|Defense|Defence|Opening|Gambit|System|Attack|Variation))\b"
-)
+
+# ---------------------------------------------------------------------------
+# Opening-family name set (lazy-loaded from opening_names.json)
+# Used by check_guardrails to detect wrong-opening mentions in prose.
+# ---------------------------------------------------------------------------
+
+_known_families: Optional[set[str]] = None
+
+
+def _load_known_families() -> set[str]:
+    path = Path(__file__).parent / "data" / "opening_names.json"
+    with open(path) as f:
+        names_data = json.load(f)
+    families: set[str] = set()
+    for entry in names_data.values():
+        name = entry.get("name", "")
+        if name:
+            family = name.split(":")[0].strip()
+            families.add(family.lower().replace("defence", "defense"))
+    return families
+
+
+def _ensure_families() -> None:
+    global _known_families
+    if _known_families is None:
+        _known_families = _load_known_families()
+
+
+def _get_family(opening_name: str) -> str:
+    if not opening_name:
+        return ""
+    return opening_name.split(":")[0].strip().lower().replace("defence", "defense")
+
+
+def _families_compatible(a: str, b: str) -> bool:
+    """True when two family names refer to the same opening."""
+    a = a.lower().replace("defence", "defense")
+    b = b.lower().replace("defence", "defense")
+    if a == b:
+        return True
+    # Queen's Gambit with/without Declined / Accepted all match
+    if a.startswith("queen's gambit") and b.startswith("queen's gambit"):
+        return True
+    # Strip terminal type-word then compare (e.g. Italian Game ↔ Italian Opening)
+    type_words = {"game", "defense", "opening", "gambit", "system", "attack", "variation"}
+    a_w = a.split()
+    b_w = b.split()
+    if a_w and a_w[-1] in type_words:
+        a_w = a_w[:-1]
+    if b_w and b_w[-1] in type_words:
+        b_w = b_w[:-1]
+    return bool(a_w) and a_w == b_w
+
+
+# ---------------------------------------------------------------------------
+# Repertoire helper — detects deviation from the chosen opening's sequence
+# ---------------------------------------------------------------------------
+
+def _repertoire_next(opening_id: str, fen_before: str, move_uci: str) -> dict:
+    """Check if move_uci follows the defining sequence for opening_id.
+
+    Returns:
+        in_sequence   – True if fen_before is one of the defining-sequence positions
+        deviated      – True if the move played differs from the expected sequence move
+        expected_san  – what the sequence expects (populated only when deviated=True)
+        next_san      – the next move in the sequence after this one (if still in sequence)
+    """
+    defining = DEFINING_MOVES.get(opening_id, [])
+    if not defining:
+        return {"in_sequence": False, "deviated": False, "expected_san": None, "next_san": None}
+
+    board = chess.Board()
+    for i, uci in enumerate(defining):
+        if board.epd() == chess.Board(fen_before).epd():
+            expected_san = board.san(chess.Move.from_uci(uci))
+            deviated = (move_uci != uci)
+            if not deviated and i + 1 < len(defining):
+                board.push_uci(uci)
+                next_san = board.san(chess.Move.from_uci(defining[i + 1]))
+            else:
+                next_san = None
+            return {
+                "in_sequence": True,
+                "deviated":    deviated,
+                "expected_san": expected_san if deviated else None,
+                "next_san":     next_san,
+            }
+        board.push_uci(uci)
+
+    return {"in_sequence": False, "deviated": False, "expected_san": None, "next_san": None}
 
 
 # ---------------------------------------------------------------------------
@@ -86,6 +189,21 @@ class CriticResponse(BaseModel):
 # Stage 1: gather_facts  (deterministic)
 # ---------------------------------------------------------------------------
 
+def _fmt_cands(cands: list[dict]) -> str:
+    """Format a candidate list for the prompt."""
+    parts = []
+    for c in cands:
+        note_parts = []
+        if c.get("pct") is not None:
+            note_parts.append(f"book {c['pct']}%")
+        if c.get("score_cp") is not None:
+            note_parts.append(f"eval {c['score_cp']/100:+.1f}")
+        elif c.get("mate") is not None:
+            note_parts.append(f"M{abs(c['mate'])}")
+        parts.append(c["san"] + (f" ({', '.join(note_parts)})" if note_parts else ""))
+    return ", ".join(parts) if parts else "(none)"
+
+
 def gather_facts(opening_id: str, user_color: str, fen_before: str, move_uci: str) -> dict:
     """Validate the move and collect all deterministic data the LLM stages need."""
     board_before = chess.Board(fen_before)
@@ -107,16 +225,16 @@ def gather_facts(opening_id: str, user_color: str, fen_before: str, move_uci: st
     board_after.push(move)
     fen_after = board_after.fen()
 
-    # Opening book — look up BOTH positions
-    book_before = openings.lookup(fen_before)   # alternatives for the mover
+    # Opening book
+    book_before = openings.lookup(fen_before)
     book_class_result = openings.classify_move(fen_before, move_uci)
-    book_after  = openings.lookup(fen_after)    # replies for side_to_move_next
+    book_after  = openings.lookup(fen_after)
 
-    # Stockfish evals (depth 12 for quality)
-    eval_before = engine.evaluate(fen_before, depth=12)
-    eval_after  = engine.evaluate(fen_after,  depth=12)
+    # Stockfish evals + multipv=3 candidates (depth 12 for quality)
+    sf_before = engine.evaluate(fen_before, depth=12, multipv=3)
+    sf_after  = engine.evaluate(fen_after,  depth=12, multipv=3)
 
-    bcp, acp = eval_before.get("score_cp"), eval_after.get("score_cp")
+    bcp, acp = sf_before.get("score_cp"), sf_after.get("score_cp")
 
     # Centipawn loss from the mover's perspective (positive = bad move)
     if bcp is not None and acp is not None:
@@ -140,7 +258,34 @@ def gather_facts(opening_id: str, user_color: str, fen_before: str, move_uci: st
     else:
         move_class = book_cls
 
-    # Book alternatives: top book moves in fen_before EXCLUDING the move played
+    # ---- Candidate alternatives (fen_before, excluding the move played) ----
+    cand_alts: list[dict] = []
+    seen_ucis: set[str] = {move_uci}
+    for c in sf_before.get("candidates", []):
+        if c["uci"] not in seen_ucis:
+            cand_alts.append({**c, "source": "engine"})
+            seen_ucis.add(c["uci"])
+    for m in book_before.get("moves", [])[:5]:
+        if m["uci"] not in seen_ucis:
+            cand_alts.append({"san": m["san"], "uci": m["uci"], "pct": m["pct"], "source": "book"})
+            seen_ucis.add(m["uci"])
+
+    # ---- Candidate next moves (fen_after) ----
+    cand_next: list[dict] = []
+    seen_ucis_next: set[str] = set()
+    for c in sf_after.get("candidates", []):
+        if c["uci"] not in seen_ucis_next:
+            cand_next.append({**c, "source": "engine"})
+            seen_ucis_next.add(c["uci"])
+    for m in book_after.get("moves", [])[:5]:
+        if m["uci"] not in seen_ucis_next:
+            cand_next.append({"san": m["san"], "uci": m["uci"], "pct": m["pct"], "source": "book"})
+            seen_ucis_next.add(m["uci"])
+
+    # ---- Repertoire info ----
+    rep = _repertoire_next(opening_id, fen_before, move_uci)
+
+    # ---- Book alternatives (kept for safe_fallback) ----
     book_alts = [m for m in book_before.get("moves", [])[:5] if m["uci"] != move_uci]
 
     return {
@@ -161,50 +306,26 @@ def gather_facts(opening_id: str, user_color: str, fen_before: str, move_uci: st
         "eval_before_mover":  eval_before_mover,
         "eval_after_mover":   eval_after_mover,
         "eval_drop":          eval_drop,
-        # In fen_before: what the mover could have played instead
-        "best_alternative_san": eval_before.get("best_move_san", ""),
-        "best_alternative_uci": eval_before.get("best_move_uci", ""),
-        "book_alternatives":    book_alts,
-        # In fen_after: what happens next
-        "best_reply_san":    eval_after.get("best_move_san", ""),
-        "best_reply_uci":    eval_after.get("best_move_uci", ""),
-        "pv_after_sans":     eval_after.get("pv_sans", []),
+        # Stockfish bests (kept for fallback + critic)
+        "best_alternative_san": sf_before.get("best_move_san", ""),
+        "best_alternative_uci": sf_before.get("best_move_uci", ""),
+        "best_reply_san":    sf_after.get("best_move_san", ""),
+        "best_reply_uci":    sf_after.get("best_move_uci", ""),
+        "pv_after_sans":     sf_after.get("pv_sans", []),
+        # Candidate lists (coach must pick only from these)
+        "candidate_alternatives": cand_alts,
+        "candidate_next_moves":   cand_next,
+        # Book moves (for display / fallback)
+        "book_alternatives": book_alts,
         "book_replies":      book_after.get("moves", [])[:5],
+        # Repertoire
+        "repertoire": rep,
     }
 
 
 # ---------------------------------------------------------------------------
 # Stage 2: coach_draft  (Gemini, STRUCTURED OUTPUT)
 # ---------------------------------------------------------------------------
-
-def _allowed_alternative_sans(facts: dict) -> list[str]:
-    """SANs from fen_before that are valid for better_alternatives."""
-    seen: set[str] = set()
-    result = []
-    for m in facts["book_alternatives"]:
-        if m["san"] not in seen:
-            seen.add(m["san"]); result.append(m["san"])
-    best = facts.get("best_alternative_san", "")
-    if best and best not in seen:
-        result.append(best)
-    return result
-
-
-def _allowed_next_sans(facts: dict) -> list[str]:
-    """SANs from fen_after that are valid for next_moves."""
-    seen: set[str] = set()
-    result = []
-    for m in facts["book_replies"]:
-        if m["san"] not in seen:
-            seen.add(m["san"]); result.append(m["san"])
-    for san in facts.get("pv_after_sans", []):
-        if san not in seen:
-            seen.add(san); result.append(san)
-    best = facts.get("best_reply_san", "")
-    if best and best not in seen:
-        result.append(best)
-    return result
-
 
 def _coach_system(facts: dict) -> str:
     op      = facts["opening"]
@@ -213,15 +334,12 @@ def _coach_system(facts: dict) -> str:
     stm     = facts["side_that_moved"]
     stn     = facts["side_to_move_next"]
 
-    alt_sans  = _allowed_alternative_sans(facts)
-    next_sans = _allowed_next_sans(facts)
-    alt_str   = ", ".join(alt_sans)  if alt_sans  else "(none in book)"
-    next_str  = ", ".join(next_sans) if next_sans else "(none in book)"
+    cand_alts = facts["candidate_alternatives"]
+    cand_next = facts["candidate_next_moves"]
+    alt_str   = _fmt_cands(cand_alts)  if cand_alts  else "(none in book or engine)"
+    next_str  = _fmt_cands(cand_next)  if cand_next  else "(none in book or engine)"
 
     pv_str = " ".join(facts.get("pv_after_sans", [])[:4]) or "not available"
-    replies_str = ", ".join(
-        f"{m['san']} ({m['pct']}%)" for m in facts["book_replies"][:4]
-    ) or "none in book"
 
     if facts["eval_drop"] >= BLUNDER_CP:
         quality = (f"This was a blunder (lost ~{facts['eval_drop']} cp). "
@@ -238,6 +356,24 @@ def _coach_system(facts: dict) -> str:
 
     show_alts = facts["move_class"] in ("blunder", "mistake", "rare", "out_of_book")
 
+    # Repertoire note
+    rep = facts.get("repertoire", {})
+    rep_note = ""
+    if rep.get("deviated") and rep.get("expected_san"):
+        rep_note = (
+            f"\n## Repertoire note\n"
+            f"{stm.capitalize()} deviated from the {op_name} sequence. "
+            f"The standard move here would have been {rep['expected_san']}. "
+            f"Briefly mention this in your explanation — say what the typical move is and why.\n"
+        )
+    elif rep.get("in_sequence") and rep.get("next_san"):
+        rep_note = (
+            f"\n## Repertoire note\n"
+            f"We are still in the opening sequence. "
+            f"After {facts['move_san']}, the typical next move in {op_name} is {rep['next_san']}. "
+            f"You may mention this in your plan if it fits naturally.\n"
+        )
+
     return f"""You are a friendly chess coach for beginners.
 
 ## Positions and sides
@@ -250,8 +386,7 @@ It is now {stn.capitalize()}'s turn to move.
 Opening: {op_name}{' (' + eco + ')' if eco else ''}
 Quality: {quality}
 Stockfish best line after this move: {pv_str}
-Common replies at this level: {replies_str}
-
+{rep_note}
 ## Task
 Write a beginner coaching comment as JSON:
 
@@ -261,19 +396,20 @@ Write a beginner coaching comment as JSON:
 
   better_alternatives – {"up to 2 moves " + stm.upper() + " could have played INSTEAD." if show_alts else "MUST BE AN EMPTY LIST — the move was good."}
                         These are from fen_BEFORE. ONLY use from: [{alt_str}]
-                        Each san must be legal for {stm.upper()} in fen_before.
+                        Each san MUST be legal for {stm.upper()} in fen_before.
 
   next_moves     – up to 2 moves for {stn.upper()} from fen_AFTER.
                    These are played AFTER {facts['move_san']}, in fen_after.
                    ONLY use from: [{next_str}]
-                   Each san must be legal for {stn.upper()} in fen_after.
+                   Each san MUST be legal for {stn.upper()} in fen_after.
 
 ## Hard rules
 - Do NOT name any opening other than "{op_name}"
 - Do NOT mention centipawns, eval scores, or Stockfish
 - Write for someone who just learned the rules
 - better_alternatives are for {stm.upper()} (from fen_before); next_moves are for {stn.upper()} (from fen_after)
-- Never mix them up"""
+- Never mix them up
+- ONLY pick moves from the candidate lists provided above — do not invent moves"""
 
 
 def coach_draft(facts: dict, feedback: Optional[list[str]] = None) -> tuple[CoachDraft, dict]:
@@ -324,21 +460,21 @@ def check_guardrails(draft: CoachDraft, facts: dict) -> list[str]:
     Checks:
     1. better_alternatives must be legal in fen_BEFORE.
     2. next_moves must be legal in fen_AFTER.
-    3. SAN tokens in prose must be legal in fen_before OR fen_after
-       OR appear in Stockfish line OR in book moves.
-    4. No wrong opening name in prose.
+    3. SAN tokens in prose must be in the known-move set (legal in both
+       positions + candidate lists + engine line).
+    4. No wrong opening family name in prose.
     """
     violations: list[str] = []
 
     legal_before = _legal_sans_in(facts["fen_before"])
     legal_after  = _legal_sans_in(facts["fen_after"])
 
-    # Everything we'll accept in prose (both positions + book + engine lines)
+    # Everything we'll accept in prose
     all_known_norm: set[str] = (
         {_strip_symbols(s) for s in legal_before}
         | {_strip_symbols(s) for s in legal_after}
-        | {_strip_symbols(m["san"]) for m in facts["book_alternatives"]}
-        | {_strip_symbols(m["san"]) for m in facts["book_replies"]}
+        | {_strip_symbols(c["san"]) for c in facts.get("candidate_alternatives", [])}
+        | {_strip_symbols(c["san"]) for c in facts.get("candidate_next_moves", [])}
         | {_strip_symbols(s) for s in facts.get("pv_after_sans", [])}
     )
     if facts.get("best_alternative_san"):
@@ -371,20 +507,22 @@ def check_guardrails(draft: CoachDraft, facts: dict) -> list[str]:
             continue
         if _strip_symbols(token) not in all_known_norm:
             violations.append(
-                f"prose mentions '{token}' which is not in the known move set "
-                f"(legal in fen_before, fen_after, book, or Stockfish line)"
+                f"prose mentions '{token}' which is not in the known move set"
             )
 
-    # 4. Opening name consistency
-    correct_name = (facts["opening"].get("name") or "").lower()
-    if correct_name:
-        for mention in _OPENING_RE.findall(prose):
-            m_lower = mention.lower()
-            if m_lower != correct_name and not correct_name.startswith(m_lower):
+    # 4. Opening family name consistency (string-search, no regex)
+    _ensure_families()
+    correct_name   = facts["opening"].get("name") or ""
+    correct_family = _get_family(correct_name)
+    if correct_family and _known_families:
+        prose_norm = prose.lower().replace("defence", "defense")
+        # Sort longest first so "Queen's Gambit Declined" matches before "Queen's Gambit"
+        for family in sorted(_known_families, key=len, reverse=True):
+            if family in prose_norm and not _families_compatible(family, correct_family):
                 violations.append(
-                    f"prose mentions opening '{mention}' but the correct opening is "
-                    f"'{facts['opening']['name']}'"
+                    f"prose mentions opening '{family}' but correct opening is '{correct_name}'"
                 )
+                break  # one family-name violation is enough per draft
 
     return violations
 
@@ -454,6 +592,7 @@ def critic_review(draft: CoachDraft, facts: dict) -> tuple[dict, dict]:
 
 # ---------------------------------------------------------------------------
 # Safe fallback (built only from facts — when guardrails fail after retries)
+# Always includes at least one Stockfish move so arrows always show.
 # ---------------------------------------------------------------------------
 
 def _safe_fallback(facts: dict) -> CoachDraft:
@@ -481,26 +620,64 @@ def _safe_fallback(facts: dict) -> CoachDraft:
         explanation = "Focus on developing your pieces and controlling the center."
         plan = "Keep developing and look to castle for king safety."
 
-    # Alternatives from fen_before (only for poor moves)
+    # Alternatives from fen_before: Stockfish best, then book alternatives
     alts: list[Alternative] = []
     if mc in ("blunder", "mistake", "rare", "out_of_book"):
         board_before = chess.Board(facts["fen_before"])
-        for m in facts["book_alternatives"][:2]:
+        seen_alts: set[str] = set()
+        # Stockfish best
+        best_alt = facts.get("best_alternative_san", "")
+        if best_alt:
             try:
-                board_before.parse_san(m["san"])
-                alts.append(Alternative(san=m["san"], reason=f"Played in {m['pct']}% of games"))
+                board_before.parse_san(best_alt)
+                alts.append(Alternative(san=best_alt, reason="Best move according to engine"))
+                seen_alts.add(best_alt)
             except Exception:
                 pass
+        # Book alternatives
+        for m in facts["book_alternatives"][:2]:
+            if m["san"] not in seen_alts:
+                try:
+                    board_before.parse_san(m["san"])
+                    alts.append(Alternative(san=m["san"], reason=f"Played in {m['pct']}% of games"))
+                    seen_alts.add(m["san"])
+                    if len(alts) >= 2:
+                        break
+                except Exception:
+                    pass
 
-    # Next moves from fen_after
+    # Next moves from fen_after: always include Stockfish best so arrows show
     nexts: list[NextMove] = []
     board_after = chess.Board(facts["fen_after"])
-    for m in facts["book_replies"][:2]:
+    seen_next: set[str] = set()
+    best_reply = facts.get("best_reply_san", "")
+    if best_reply:
         try:
-            board_after.parse_san(m["san"])
-            nexts.append(NextMove(san=m["san"], reason=f"Played in {m['pct']}% of games"))
+            board_after.parse_san(best_reply)
+            nexts.append(NextMove(san=best_reply, reason="Best reply according to engine"))
+            seen_next.add(best_reply)
         except Exception:
             pass
+    # Fill from book replies
+    for m in facts["book_replies"][:2]:
+        if m["san"] not in seen_next:
+            try:
+                board_after.parse_san(m["san"])
+                nexts.append(NextMove(san=m["san"], reason=f"Played in {m['pct']}% of games"))
+                seen_next.add(m["san"])
+                if len(nexts) >= 2:
+                    break
+            except Exception:
+                pass
+    # Last resort: pick any legal move from candidates
+    if not nexts:
+        for c in facts.get("candidate_next_moves", []):
+            try:
+                board_after.parse_san(c["san"])
+                nexts.append(NextMove(san=c["san"], reason="Engine suggestion"))
+                break
+            except Exception:
+                pass
 
     return CoachDraft(
         headline=headline, explanation=explanation, plan=plan,
@@ -607,7 +784,7 @@ def analyze(opening_id: str, user_color: str, fen_before: str, move_uci: str) ->
             pass
 
     meta = {
-        "guardrail_violations":      all_violations,   # list of strings for debugging
+        "guardrail_violations":      all_violations,
         "guardrail_retries":         guardrail_retries,
         "critic_approved_first_try": critic_approved_first,
         "critic_issues":             critic_issues,

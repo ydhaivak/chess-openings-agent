@@ -1,78 +1,764 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Opening Coach</title>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Opening Coach</title>
+<link rel="stylesheet"
+  href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+<script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+/* ── Notebook palette ─────────────────────────────────────── */
+:root {
+  --paper:   #f5f0e8;
+  --ruled:   rgba(139,69,19,.07);
+  --ink:     #2c2416;
+  --muted:   #6b5a46;
+  --accent:  #7a3b10;
+  --accent2: #c47c3a;
+  --border:  rgba(139,69,19,.22);
 
-    <!-- chess.js: legal move generation -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  --main-line:   #2d6a4f;
+  --sideline:    #1a5ca0;
+  --rare:        #b56010;
+  --out-of-book: #6b7280;
+  --mistake:     #c05000;
+  --blunder:     #9b1c1c;
+}
 
-    <!-- chessboard.js: board rendering -->
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css"
-    />
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    <style>
-      body { font-family: system-ui, sans-serif; padding: 2rem; }
-      #board { width: 480px; }
-      #fen { margin-top: 1rem; font-family: monospace; word-break: break-all; }
-      #health-btn { margin-top: 1rem; padding: 0.5rem 1rem; cursor: pointer; }
-      #health-out { margin-top: 0.75rem; font-family: monospace; white-space: pre; }
-    </style>
-  </head>
-  <body>
-    <h2>Opening Coach – board test</h2>
-    <div id="board"></div>
-    <div id="fen"></div>
-    <button id="health-btn">Check /health</button>
-    <div id="health-out"></div>
+body {
+  font-family: Georgia, 'Times New Roman', serif;
+  background: var(--paper);
+  /* ruled-line notebook texture */
+  background-image: repeating-linear-gradient(
+    transparent 0, transparent 27px,
+    var(--ruled) 27px, var(--ruled) 28px
+  );
+  color: var(--ink);
+  padding: 16px 20px 32px;
+  min-height: 100vh;
+}
 
-    <script>
-      const game = new Chess();
+/* ── Header ───────────────────────────────────────────────── */
+header {
+  text-align: center;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 2px solid var(--accent);
+}
+header h1 {
+  font-size: 2rem;
+  color: var(--accent);
+  letter-spacing: .04em;
+  margin-bottom: 4px;
+}
+header p {
+  font-style: italic;
+  font-size: .88rem;
+  color: var(--muted);
+}
 
-      function onDragStart(source, piece) {
-        // Only allow the side to move; don't pick up pieces after game over
-        if (game.game_over()) return false;
-        if (game.turn() === 'w' && piece.startsWith('b')) return false;
-        if (game.turn() === 'b' && piece.startsWith('w')) return false;
-      }
+/* ── Controls bar ─────────────────────────────────────────── */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  margin-bottom: 20px;
+  background: rgba(139,69,19,.05);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+.controls label {
+  font-size: .78rem;
+  color: var(--muted);
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+select {
+  font-family: Georgia, serif;
+  font-size: .88rem;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.mode-toggle {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.mode-toggle button {
+  font-family: Georgia, serif;
+  font-size: .84rem;
+  padding: 4px 14px;
+  background: #fff;
+  border: none;
+  cursor: pointer;
+  color: var(--ink);
+  transition: background .15s;
+}
+.mode-toggle button.active {
+  background: var(--accent);
+  color: #fff;
+}
+.btn {
+  font-family: Georgia, serif;
+  font-size: .84rem;
+  padding: 4px 14px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background .15s;
+}
+.btn:hover { background: rgba(139,69,19,.08); }
 
-      function onDrop(source, target) {
-        const move = game.move({ from: source, to: target, promotion: 'q' });
-        if (move === null) return 'snapback';
-        document.getElementById('fen').textContent = 'FEN: ' + game.fen();
-      }
+/* ── Layout ───────────────────────────────────────────────── */
+.layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.left  { flex-shrink: 0; width: 440px; }
+.right { flex: 1; min-width: 0; }
 
-      function onSnapEnd() {
-        board.position(game.fen());
-      }
+/* ── Board ────────────────────────────────────────────────── */
+#board-wrap {
+  position: relative;
+  width: 440px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.18);
+}
+#board { width: 440px !important; }
 
-      const board = Chessboard('board', {
-        draggable: true,
-        position: 'start',
-        pieceTheme: '/static/pieces/{piece}.svg',
-        onDragStart,
-        onDrop,
-        onSnapEnd,
-      });
+#arrow-svg {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
 
-      document.getElementById('fen').textContent = 'FEN: ' + game.fen();
+/* ── Move list ────────────────────────────────────────────── */
+#move-list {
+  margin-top: 10px;
+  font-family: 'Courier New', monospace;
+  font-size: .8rem;
+  color: var(--muted);
+  min-height: 20px;
+  line-height: 1.65;
+  word-break: break-word;
+}
 
-      document.getElementById('health-btn').addEventListener('click', async () => {
-        const out = document.getElementById('health-out');
-        out.textContent = 'Calling /health…';
-        try {
-          const res = await fetch('/health');
-          const data = await res.json();
-          out.textContent = JSON.stringify(data, null, 2);
-        } catch (e) {
-          out.textContent = 'Error: ' + e.message;
-        }
-      });
-    </script>
-  </body>
+/* ── Out-of-book banner ───────────────────────────────────── */
+#oob-banner {
+  display: none;
+  margin-top: 10px;
+  padding: 7px 11px;
+  background: rgba(107,114,128,.1);
+  border-left: 3px solid var(--out-of-book);
+  font-size: .82rem;
+  font-style: italic;
+  color: #6b7280;
+  border-radius: 2px;
+}
+
+/* ── Coach feed ───────────────────────────────────────────── */
+#coach-feed {
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+/* ── Note cards ───────────────────────────────────────────── */
+.note-card {
+  background: #fffdf8;
+  border-left: 4px solid var(--accent2);
+  border-radius: 2px;
+  padding: 11px 14px;
+  box-shadow: 1px 2px 7px rgba(0,0,0,.09);
+  font-size: .86rem;
+  line-height: 1.6;
+}
+.note-card.thinking {
+  border-left-color: #9ca3af;
+  color: #6b7280;
+  font-style: italic;
+  font-size: .84rem;
+}
+.note-card.error {
+  background: #fef2f2;
+  border-left-color: #ef4444;
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.card-move { font-size: .98rem; font-weight: bold; }
+
+.badge {
+  display: inline-block;
+  font-size: .68rem;
+  font-family: Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  font-weight: bold;
+  padding: 2px 7px;
+  border-radius: 10px;
+  color: #fff;
+}
+.badge-main_line   { background: var(--main-line); }
+.badge-sideline    { background: var(--sideline); }
+.badge-rare        { background: var(--rare); }
+.badge-out_of_book { background: var(--out-of-book); }
+.badge-mistake     { background: var(--mistake); }
+.badge-blunder     { background: var(--blunder); }
+
+.card-pct  { font-size: .78rem; font-style: italic; color: var(--muted); }
+.card-op   { font-size: .78rem; color: var(--accent2); font-style: italic; margin-bottom: 3px; }
+.card-eval { font-size: .76rem; font-family: 'Courier New', monospace;
+             color: var(--muted); margin-bottom: 5px; }
+
+.card-headline    { font-weight: bold; margin-bottom: 3px; }
+.card-explanation { color: #3c2e1e; margin-bottom: 3px; }
+.card-plan        { font-style: italic; color: var(--muted); }
+
+/* ── Chips ────────────────────────────────────────────────── */
+.chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+}
+.chips-label {
+  font-size: .72rem;
+  font-family: Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted);
+  font-weight: bold;
+  flex-shrink: 0;
+}
+.chip {
+  font-family: 'Courier New', monospace;
+  font-size: .81rem;
+  padding: 2px 10px;
+  border-radius: 11px;
+  border: 1.5px solid;
+  background: #fff;
+  cursor: pointer;
+  transition: background .12s;
+}
+.chip-next { border-color: #3278dc; color: #1a4f99; }
+.chip-next:hover, .chip-next.active-chip { background: rgba(50,120,220,.12); }
+.chip-alt  { border-color: #d06010; color: #8a3800; }
+.chip-alt:hover, .chip-alt.active-chip  { background: rgba(220,110,20,.12); }
+.chip.active-chip { box-shadow: 0 0 0 2px currentColor; }
+
+.retry-btn {
+  margin-top: 7px;
+  font-family: Georgia, serif;
+  font-size: .82rem;
+  padding: 3px 12px;
+  border: 1px solid #ef4444;
+  background: #fff;
+  color: #ef4444;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+/* ── Responsive ───────────────────────────────────────────── */
+@media (max-width: 760px) {
+  .layout  { flex-direction: column; }
+  .left    { width: 100%; }
+  #board-wrap, #board { width: 100% !important; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Opening Coach</h1>
+  <p>For beginners learning their first openings — pick one, play through it, and read the coach's notes after every move.</p>
+</header>
+
+<div class="controls">
+  <label for="op-select">Opening</label>
+  <select id="op-select">
+    <optgroup label="Play as White">
+      <option value="italian_game">Italian Game</option>
+      <option value="scotch_game">Scotch Game</option>
+      <option value="london_system">London System</option>
+      <option value="queens_gambit">Queen's Gambit</option>
+      <option value="vienna_game">Vienna Game</option>
+    </optgroup>
+    <optgroup label="Play as Black">
+      <option value="caro_kann">Caro-Kann Defense</option>
+      <option value="scandinavian">Scandinavian Defense</option>
+      <option value="french_defense">French Defense</option>
+    </optgroup>
+  </select>
+
+  <label>Mode</label>
+  <div class="mode-toggle">
+    <button id="btn-both"     onclick="setMode('both')"    class="active">Both sides</button>
+    <button id="btn-sparring" onclick="setMode('sparring')">Sparring</button>
+  </div>
+
+  <button class="btn" onclick="undoMove()">&#8617; Undo</button>
+  <button class="btn" onclick="restart()">&#8635; Restart</button>
+</div>
+
+<div class="layout">
+  <div class="left">
+    <div id="board-wrap">
+      <div id="board"></div>
+      <svg id="arrow-svg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="mh-next" markerWidth="5" markerHeight="5"
+                  refX="4.5" refY="2.5" orient="auto">
+            <path d="M0,0 L0,5 L5,2.5 z" fill="rgba(50,120,220,.85)"/>
+          </marker>
+          <marker id="mh-alt" markerWidth="5" markerHeight="5"
+                  refX="4.5" refY="2.5" orient="auto">
+            <path d="M0,0 L0,5 L5,2.5 z" fill="rgba(220,110,20,.85)"/>
+          </marker>
+        </defs>
+      </svg>
+    </div>
+    <div id="move-list"></div>
+    <div id="oob-banner">You've left the book — notes now come from engine analysis only.</div>
+  </div>
+
+  <div class="right">
+    <div id="coach-feed"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ── Opening definitions ──────────────────────────────────────────────────────
+// moves: UCI sequence (both colors alternating) that defines the opening.
+// In Sparring mode the computer plays its turns from this list while legal,
+// then falls back to /sparring_move (book-weighted, then Stockfish).
+const OPENINGS = {
+  italian_game:   { name: "Italian Game",         color: "white",
+                    moves: ["e2e4","e7e5","g1f3","b8c6","f1c4"] },
+  scotch_game:    { name: "Scotch Game",           color: "white",
+                    moves: ["e2e4","e7e5","g1f3","b8c6","d2d4"] },
+  london_system:  { name: "London System",         color: "white",
+                    moves: ["d2d4","d7d5","g1f3","g8f6","c1f4"] },
+  queens_gambit:  { name: "Queen's Gambit",        color: "white",
+                    moves: ["d2d4","d7d5","c2c4"] },
+  vienna_game:    { name: "Vienna Game",           color: "white",
+                    moves: ["e2e4","e7e5","b1c3"] },
+  caro_kann:      { name: "Caro-Kann Defense",     color: "black",
+                    moves: ["e2e4","c7c6"] },
+  scandinavian:   { name: "Scandinavian Defense",  color: "black",
+                    moves: ["e2e4","d7d5"] },
+  french_defense: { name: "French Defense",        color: "black",
+                    moves: ["e2e4","e7e6"] },
+};
+
+const BADGE_LABEL = {
+  main_line: "Main Line", sideline: "Sideline",
+  rare: "Rare",           out_of_book: "Off Book",
+  mistake: "Mistake",     blunder: "Blunder",
+};
+
+// ── App state ────────────────────────────────────────────────────────────────
+let game, board;
+let state = {
+  opening: null,
+  mode: "both",
+  locked: false,    // board locked while analysis / computer move in-flight
+  movesPlayed: 0,   // total half-moves so far (index into defining moves list)
+  leftBook: false,
+};
+// Sparring generation counter — incremented on restart/undo to cancel stale callbacks.
+let _spGen = 0;
+
+// ── Init / restart ───────────────────────────────────────────────────────────
+function getOpeningId() { return document.getElementById("op-select").value; }
+
+function init() {
+  _spGen++;
+  const id = getOpeningId();
+  state.opening     = OPENINGS[id];
+  state.locked      = false;
+  state.movesPlayed = 0;
+  state.leftBook    = false;
+
+  game = new Chess();
+
+  if (board) board.destroy();
+  board = Chessboard("board", {
+    draggable:   true,
+    position:    "start",
+    pieceTheme:  "/static/pieces/{piece}.svg",
+    orientation: state.opening.color,
+    onDragStart: onDragStart,
+    onDrop:      onDrop,
+    onSnapEnd:   function() { board.position(game.fen()); },
+  });
+
+  clearArrows();
+  document.getElementById("coach-feed").innerHTML = "";
+  document.getElementById("move-list").textContent = "";
+  document.getElementById("oob-banner").style.display = "none";
+
+  // In Sparring mode the computer moves first when user is Black
+  if (state.mode === "sparring" && state.opening.color === "black") {
+    scheduleComputer(400);
+  }
+}
+
+function restart() { init(); }
+
+function setMode(m) {
+  state.mode = m;
+  document.getElementById("btn-both").classList.toggle("active", m === "both");
+  document.getElementById("btn-sparring").classList.toggle("active", m === "sparring");
+  init();
+}
+
+document.getElementById("op-select").addEventListener("change", init);
+window.addEventListener("load", init);
+
+// ── Drag / drop ──────────────────────────────────────────────────────────────
+function onDragStart(source, piece) {
+  if (state.locked || game.game_over()) return false;
+  if (state.mode === "sparring") {
+    var uc = state.opening.color;
+    if (uc === "white" && piece.charAt(0) === "b") return false;
+    if (uc === "black" && piece.charAt(0) === "w") return false;
+  }
+  return true;
+}
+
+function onDrop(source, target) {
+  if (state.locked) return "snapback";
+  var fenBefore = game.fen();
+  var promo = needsPromotion(source, target) ? "q" : undefined;
+  var mv = game.move({ from: source, to: target, promotion: promo });
+  if (!mv) return "snapback";
+
+  var uci = source + target + (promo || "");
+  var moverColor = mv.color === "w" ? "white" : "black";
+  state.movesPlayed++;
+  updateMoveList();
+  triggerAnalyze(fenBefore, uci, moverColor);
+
+  if (state.mode === "sparring") scheduleComputer(750);
+  return undefined;
+}
+
+function needsPromotion(source, target) {
+  var p = game.get(source);
+  if (!p || p.type !== "p") return false;
+  return (p.color === "w" && target[1] === "8") ||
+         (p.color === "b" && target[1] === "1");
+}
+
+// ── Undo ─────────────────────────────────────────────────────────────────────
+function undoMove() {
+  if (state.locked) return;
+  _spGen++;  // cancel any pending sparring callbacks
+  var n = state.mode === "sparring" ? 2 : 1;
+  for (var i = 0; i < n; i++) game.undo();
+  state.movesPlayed = Math.max(0, state.movesPlayed - n);
+  board.position(game.fen());
+  updateMoveList();
+  clearArrows();
+  var feed = document.getElementById("coach-feed");
+  for (var j = 0; j < n; j++) {
+    if (feed.firstChild) feed.removeChild(feed.firstChild);
+  }
+}
+
+// ── Sparring: computer moves ─────────────────────────────────────────────────
+function scheduleComputer(delayMs) {
+  if (state.mode !== "sparring") return;
+  var gen = _spGen;
+  setTimeout(function() { runComputer(gen); }, delayMs);
+}
+
+function runComputer(gen) {
+  if (gen !== _spGen) return;        // stale callback — a restart happened
+  if (state.locked) {                // analysis still in-flight; retry
+    setTimeout(function() { runComputer(gen); }, 500);
+    return;
+  }
+  var op = state.opening;
+  var compColor = op.color === "white" ? "black" : "white";
+  var turn = game.turn() === "w" ? "white" : "black";
+  if (turn !== compColor || game.game_over()) return;
+
+  // Try the next defining move (while it's still legal in the current position)
+  var n = state.movesPlayed;
+  if (n < op.moves.length) {
+    var uci  = op.moves[n];
+    var from = uci.slice(0, 2), to = uci.slice(2, 4);
+    var promo = uci.length > 4 ? uci[4] : undefined;
+    var fenBefore = game.fen();
+    var mv = game.move({ from: from, to: to, promotion: promo });
+    if (mv) {
+      state.movesPlayed++;
+      board.position(game.fen());
+      updateMoveList();
+      triggerAnalyze(fenBefore, uci, compColor);
+      return;
+    }
+  }
+
+  // Fall back to /sparring_move (book-weighted, then Stockfish)
+  state.locked = true;
+  var curFen = game.fen();
+  fetch("/sparring_move", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fen: curFen }),
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    state.locked = false;
+    if (!data.move_uci || gen !== _spGen) return;
+    var uci  = data.move_uci;
+    var from = uci.slice(0, 2), to = uci.slice(2, 4);
+    var promo = uci.length > 4 ? uci[4] : undefined;
+    var fenBefore = game.fen();
+    var mv = game.move({ from: from, to: to, promotion: promo });
+    if (!mv) return;
+    state.movesPlayed++;
+    board.position(game.fen());
+    updateMoveList();
+    triggerAnalyze(fenBefore, uci, compColor);
+  })
+  .catch(function() { state.locked = false; });
+}
+
+// ── Analysis pipeline ────────────────────────────────────────────────────────
+function triggerAnalyze(fenBefore, moveUci, moverColor) {
+  var thinkCard = addThinkingCard();
+  state.locked = true;
+
+  fetch("/analyze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      opening_id: getOpeningId(),
+      user_color: state.opening.color,
+      fen_before: fenBefore,
+      move_uci:   moveUci,
+    }),
+  })
+  .then(function(r) {
+    if (!r.ok) throw new Error(r.status + " " + r.statusText);
+    return r.json();
+  })
+  .then(function(result) {
+    thinkCard.remove();
+    state.locked = false;
+    addNoteCard(result, moverColor);
+    if (result.move.class === "out_of_book" && !state.leftBook) {
+      state.leftBook = true;
+      document.getElementById("oob-banner").style.display = "block";
+    }
+  })
+  .catch(function(err) {
+    thinkCard.remove();
+    state.locked = false;
+    addErrorCard(err.message, fenBefore, moveUci, moverColor);
+  });
+}
+
+// ── Note-card rendering ───────────────────────────────────────────────────────
+function addThinkingCard() {
+  var card = el("div", { className: "note-card thinking" });
+  card.textContent = "Coach is thinking\u2026";
+  prepend(card);
+  return card;
+}
+
+function fmtEval(cpFromMover, moverColor) {
+  if (cpFromMover === null || cpFromMover === undefined) return "\u2014";
+  var cpWhite = moverColor === "white" ? cpFromMover : -cpFromMover;
+  var p = cpWhite / 100;
+  return (p >= 0 ? "+" : "") + p.toFixed(1);
+}
+
+function addNoteCard(result, moverColor) {
+  var c = result.coach;
+  var card = el("div", { className: "note-card" });
+
+  // header: move san + badge + game-frequency %
+  var head = el("div", { className: "card-head" });
+  head.appendChild(el("span", { className: "card-move", textContent: result.move.san }));
+  head.appendChild(el("span", {
+    className: "badge badge-" + result.move.class,
+    textContent: BADGE_LABEL[result.move.class] || result.move.class,
+  }));
+  if (result.move.share_pct > 0) {
+    head.appendChild(el("span", {
+      className: "card-pct",
+      textContent: result.move.share_pct + "% of games",
+    }));
+  }
+  card.appendChild(head);
+
+  if (result.opening.name) {
+    var eco = result.opening.eco ? " (" + result.opening.eco + ")" : "";
+    card.appendChild(el("div", {
+      className: "card-op",
+      textContent: result.opening.name + eco,
+    }));
+  }
+  card.appendChild(el("div", {
+    className: "card-eval",
+    textContent: "Eval " + fmtEval(result.eval.after, moverColor),
+  }));
+
+  card.appendChild(el("div", { className: "card-headline",    textContent: c.headline    }));
+  card.appendChild(el("div", { className: "card-explanation", textContent: c.explanation }));
+  card.appendChild(el("div", { className: "card-plan",        textContent: "\u2192 " + c.plan }));
+
+  // chips
+  var altArrows  = result.arrows.filter(function(a) { return a.kind === "alternative"; });
+  var nextArrows = result.arrows.filter(function(a) { return a.kind === "next_move"; });
+
+  if (c.better_alternatives && c.better_alternatives.length > 0) {
+    card.appendChild(chipsRow("Better was:", c.better_alternatives, "alt",  altArrows));
+  }
+  if (c.next_moves && c.next_moves.length > 0) {
+    card.appendChild(chipsRow("Next ideas:", c.next_moves, "next", nextArrows));
+  }
+
+  prepend(card);
+
+  // Auto-draw next-move arrows for the freshest card
+  clearArrows();
+  if (nextArrows.length > 0) drawArrows(nextArrows);
+}
+
+function chipsRow(labelText, items, kind, arrows) {
+  var row = el("div", { className: "chips-row" });
+  row.appendChild(el("span", { className: "chips-label", textContent: labelText }));
+  items.forEach(function(item, i) {
+    var chip = el("button", {
+      className:   "chip chip-" + kind,
+      title:       item.reason || "",
+      textContent: item.san,
+    });
+    chip.addEventListener("click", function() {
+      row.querySelectorAll(".chip").forEach(function(c) { c.classList.remove("active-chip"); });
+      chip.classList.add("active-chip");
+      clearArrows();
+      if (arrows[i]) drawArrows([arrows[i]]);
+    });
+    row.appendChild(chip);
+  });
+  return row;
+}
+
+function addErrorCard(msg, fenBefore, moveUci, moverColor) {
+  var card = el("div", { className: "note-card error" });
+  var strong = el("strong", { textContent: "Couldn\u2019t reach the coach." });
+  card.appendChild(strong);
+  card.appendChild(document.createElement("br"));
+  card.appendChild(el("small", { textContent: msg || "Network error" }));
+  var btn = el("button", { className: "retry-btn", textContent: "Retry" });
+  btn.onclick = function() { card.remove(); triggerAnalyze(fenBefore, moveUci, moverColor); };
+  card.appendChild(btn);
+  prepend(card);
+}
+
+// ── Move list ─────────────────────────────────────────────────────────────────
+function updateMoveList() {
+  var h = game.history(), s = "";
+  for (var i = 0; i < h.length; i++) {
+    if (i % 2 === 0) s += (Math.floor(i / 2) + 1) + ". ";
+    s += h[i] + " ";
+  }
+  document.getElementById("move-list").textContent = s.trim();
+}
+
+// ── Arrow drawing ─────────────────────────────────────────────────────────────
+function squareXY(sq, boardPx, flipped) {
+  var file = sq.charCodeAt(0) - 97; // 'a'=0 … 'h'=7
+  var rank = parseInt(sq[1], 10) - 1;   // '1'=0 … '8'=7
+  var s = boardPx / 8;
+  if (!flipped) {
+    return { x: file * s + s / 2, y: (7 - rank) * s + s / 2 };
+  } else {
+    return { x: (7 - file) * s + s / 2, y: rank * s + s / 2 };
+  }
+}
+
+function drawArrows(arrows) {
+  var svg     = document.getElementById("arrow-svg");
+  var boardEl = document.getElementById("board");
+  var size    = boardEl.offsetWidth;
+  var flipped = state.opening && state.opening.color === "black";
+  svg.setAttribute("viewBox", "0 0 " + size + " " + size);
+
+  arrows.forEach(function(arrow) {
+    var A = squareXY(arrow.from, size, flipped);
+    var B = squareXY(arrow.to,   size, flipped);
+    var dx = B.x - A.x, dy = B.y - A.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var shorten = size / 8 * 0.33;
+    var ex = B.x - (dx / len) * shorten;
+    var ey = B.y - (dy / len) * shorten;
+
+    var isNext   = arrow.kind === "next_move";
+    var stroke   = isNext ? "rgba(50,120,220,.72)"  : "rgba(220,110,20,.72)";
+    var markerId = isNext ? "mh-next" : "mh-alt";
+
+    var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", A.x); line.setAttribute("y1", A.y);
+    line.setAttribute("x2", ex);  line.setAttribute("y2", ey);
+    line.setAttribute("stroke", stroke);
+    line.setAttribute("stroke-width", size / 8 * 0.17);
+    line.setAttribute("stroke-linecap", "round");
+    line.setAttribute("marker-end", "url(#" + markerId + ")");
+    svg.appendChild(line);
+  });
+}
+
+function clearArrows() {
+  document.getElementById("arrow-svg").querySelectorAll("line").forEach(function(l) {
+    l.remove();
+  });
+}
+
+// ── Tiny DOM helper ───────────────────────────────────────────────────────────
+function el(tag, props) {
+  var e = document.createElement(tag);
+  if (props) Object.assign(e, props);
+  return e;
+}
+function prepend(card) {
+  var feed = document.getElementById("coach-feed");
+  feed.insertBefore(card, feed.firstChild);
+}
+</script>
+</body>
 </html>
