@@ -1,18 +1,34 @@
 import json
 import os
+import threading
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import litellm
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import coach
 from engine import close_engine, evaluate
 from tools import TOOLS, run_tool
+
+# ---------------------------------------------------------------------------
+# Logging (appends to logs/analyze.jsonl; gitignored)
+# ---------------------------------------------------------------------------
+
+_LOG_PATH = Path(__file__).parent / "logs" / "analyze.jsonl"
+_log_lock = threading.Lock()
+
+
+def _log_analyze(entry: dict) -> None:
+    _LOG_PATH.parent.mkdir(exist_ok=True)
+    with _log_lock:
+        with open(_LOG_PATH, "a") as f:
+            f.write(json.dumps(entry) + "\n")
 
 # --- Config ---
 
@@ -87,6 +103,25 @@ class ChatResponse(BaseModel):
     tool_calls: list[dict]
 
 
+@app.get("/stats")
+def stats():
+    """Summarise logs/analyze.jsonl for the risk/eval section of the design doc."""
+    if not _LOG_PATH.exists():
+        return {"total_requests": 0}
+    lines = [json.loads(l) for l in _LOG_PATH.read_text().splitlines() if l.strip()]
+    n = len(lines)
+    if n == 0:
+        return {"total_requests": 0}
+    return {
+        "total_requests":          n,
+        "pct_guardrail_violations": round(sum(1 for l in lines if len(l["meta"]["guardrail_violations"]) > 0) / n * 100, 1),
+        "pct_critic_rejections":   round(sum(1 for l in lines if not l["meta"]["critic_approved_first_try"]) / n * 100, 1),
+        "pct_fallback":            round(sum(1 for l in lines if l["meta"]["used_fallback"]) / n * 100, 1),
+        "avg_latency_ms":          round(sum(l["meta"]["latency_ms"] for l in lines) / n),
+        "avg_tokens":              round(sum(l["meta"]["tokens"] for l in lines) / n),
+    }
+
+
 @app.get("/health")
 def health():
     STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -125,6 +160,47 @@ def chat(request: ChatRequest):
 def clear(session_id: str | None = None):
     sessions.pop(session_id, None)
     return {"status": "ok"}
+
+
+# ---------------------------------------------------------------------------
+# /analyze  — the main coaching pipeline
+# ---------------------------------------------------------------------------
+
+class AnalyzeRequest(BaseModel):
+    session_id: str | None = None
+    opening_id: str
+    user_color: str          # "white" or "black"
+    fen_before: str
+    move_uci: str
+
+
+@app.post("/analyze")
+def analyze(request: AnalyzeRequest):
+    try:
+        result = coach.analyze(
+            request.opening_id,
+            request.user_color,
+            request.fen_before,
+            request.move_uci,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    _log_analyze({"opening": result["opening"], "move": result["move"], "meta": result["meta"]})
+    return result
+
+
+# ---------------------------------------------------------------------------
+# /sparring_move  — book-weighted or Stockfish fallback
+# ---------------------------------------------------------------------------
+
+class SparringRequest(BaseModel):
+    fen: str
+
+
+@app.post("/sparring_move")
+def sparring_move(request: SparringRequest):
+    return coach.sparring_reply(request.fen)
 
 
 if __name__ == "__main__":

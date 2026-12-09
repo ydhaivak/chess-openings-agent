@@ -10,3 +10,9 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Raw Lichess API cache (local only; reruns read from here instead of re-fetching)
+data/raw/
+
+# Per-request logs (read by GET /stats; not committed)
+logs/
