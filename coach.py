@@ -32,7 +32,7 @@ import openings
 
 MODEL            = "vertex_ai/gemini-3.5-flash-lite"
 VERTEX_LOCATION  = "global"
-MISTAKE_CP       = 150
+MISTAKE_CP       = 100   # ≥1 pawn loss = mistake
 BLUNDER_CP       = 300
 MAX_GUARDRAIL_RETRIES = 2
 
@@ -226,6 +226,43 @@ class CriticResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Material threat helper
+# ---------------------------------------------------------------------------
+
+_PIECE_NAMES = {
+    chess.PAWN:   "pawn",
+    chess.KNIGHT: "knight",
+    chess.BISHOP: "bishop",
+    chess.ROOK:   "rook",
+    chess.QUEEN:  "queen",
+    chess.KING:   "king",
+}
+
+
+def _detect_material_threat(fen_after: str, best_reply_uci: str,
+                             best_reply_san: str, eval_drop: int) -> Optional[str]:
+    """Return a string like 'Nxe5 wins a pawn' if Stockfish's best reply is a
+    winning capture *and* the move being analyzed already dropped eval by >= 50 cp.
+    Returns None otherwise."""
+    if eval_drop < 50 or not best_reply_uci or not best_reply_san:
+        return None
+    board = chess.Board(fen_after)
+    try:
+        m = chess.Move.from_uci(best_reply_uci)
+        if m not in board.legal_moves:
+            return None
+        if board.is_capture(m):
+            captured = board.piece_at(m.to_square)
+            piece_name = _PIECE_NAMES.get(
+                captured.piece_type if captured else chess.PAWN, "piece"
+            )
+            return f"{best_reply_san} wins a {piece_name}"
+    except Exception:
+        pass
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Stage 1: gather_facts  (deterministic)
 # ---------------------------------------------------------------------------
 
@@ -325,6 +362,14 @@ def gather_facts(opening_id: str, user_color: str, fen_before: str, move_uci: st
     # ---- Repertoire info ----
     rep = _repertoire_next(opening_id, fen_before, move_uci)
 
+    # ---- Material threat: does Stockfish's best reply capture something? ----
+    material_threat = _detect_material_threat(
+        fen_after,
+        sf_after.get("best_move_uci", ""),
+        sf_after.get("best_move_san", ""),
+        eval_drop,
+    )
+
     # ---- Book alternatives (kept for safe_fallback) ----
     book_alts = [m for m in book_before.get("moves", [])[:5] if m["uci"] != move_uci]
 
@@ -361,6 +406,8 @@ def gather_facts(opening_id: str, user_color: str, fen_before: str, move_uci: st
         "book_replies":      book_after.get("moves", [])[:5],
         # Repertoire
         "repertoire": rep,
+        # Material threat (None or string like "Nxe5 wins a pawn")
+        "material_threat": material_threat,
         # Filled in by analyze() after gather_facts returns
         "mode":          "both",
         "is_user_move":  True,
@@ -451,6 +498,16 @@ def build_coach_instructions(facts: dict) -> str:
             f"Watch out: {oi.get('watch_out', '')}\n"
         )
 
+    # --- Material threat note ---
+    material_note = ""
+    if facts.get("material_threat"):
+        material_note = (
+            f"\n## Material threat — MUST mention in explanation\n"
+            f"After this move: {facts['material_threat']}. "
+            f"Your explanation MUST state this explicitly "
+            f"(e.g. 'this leaves the piece undefended and can be captured').\n"
+        )
+
     return f"""You are a friendly chess coach for beginners.
 {opening_summary}
 ## This move
@@ -463,7 +520,7 @@ It is now {next_desc}'s turn to move.
 Opening: {op_name}{' (' + eco + ')' if eco else ''}
 Quality: {quality}
 Stockfish best line after this move: {pv_str}
-{rep_note}
+{rep_note}{material_note}
 ## Task
 Write a beginner coaching comment as JSON:
 
@@ -638,6 +695,8 @@ Check the draft for:
 4. next_moves — these must be for {stn.upper()} in fen_after. Reject if they are
    moves for {stm.upper()} or if they cannot be played in fen_after.
 5. Beginner-appropriateness — no unexplained jargon?
+6. Material threat — material_threat="{facts.get('material_threat') or ''}". If this
+   is non-empty the explanation MUST clearly state it. Reject if it is absent.
 
 Return JSON: approved (bool), issues (list of strings, empty if approved).
 Be strict on factual accuracy and move-side correctness; lenient on writing style."""
@@ -877,12 +936,14 @@ def analyze(opening_id: str, user_color: str, fen_before: str, move_uci: str,
         "latency_ms":                int((time.time() - t0) * 1000),
     }
 
-    # --- Badge: on_plan / different_order override the standard class badge ---
+    # --- Badge priority: blunder/mistake always win; then repertoire badges ---
     rep = facts["repertoire"]
-    if rep.get("deviated"):
+    mc  = facts["move_class"]
+    if mc in ("blunder", "mistake"):
+        badge = None   # error class always wins; frontend uses move_class directly
+    elif rep.get("deviated"):
         badge = "different_order"
-    elif (rep.get("in_sequence") and not rep.get("deviated")
-          and facts["move_class"] not in ("blunder", "mistake")):
+    elif rep.get("in_sequence"):
         badge = "on_plan"
     else:
         badge = None   # frontend falls back to move_class

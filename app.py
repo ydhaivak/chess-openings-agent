@@ -1,9 +1,12 @@
 import json
 import os
+import time
 import threading
 import uuid
+from collections import defaultdict
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Optional
 
 import litellm
 import uvicorn
@@ -79,6 +82,38 @@ def run_agent(messages: list[dict]) -> tuple[str, list[dict]]:
 
 # session_id -> list of messages. In-memory, single process.
 sessions: dict[str, list] = {}
+
+# ---------------------------------------------------------------------------
+# Rate limiting — sliding window (in-memory, per Cloud Run instance)
+# ---------------------------------------------------------------------------
+
+SESSION_HOUR_LIMIT = 60      # max /analyze calls per session per hour
+GLOBAL_HOUR_LIMIT  = 1000    # max /analyze calls across all sessions per hour
+_RATE_WINDOW       = 3600.0  # seconds
+
+_rate_lock      = threading.Lock()
+_session_window: dict[str, list] = defaultdict(list)
+_global_window:  list[float]     = []
+
+
+def _check_and_record(session_id: str) -> Optional[str]:
+    """Return an error message string if rate-limited, else None and record the call."""
+    now    = time.time()
+    cutoff = now - _RATE_WINDOW
+    with _rate_lock:
+        # Evict expired timestamps
+        _global_window[:] = [t for t in _global_window if t > cutoff]
+        _session_window[session_id] = [t for t in _session_window[session_id] if t > cutoff]
+        if len(_global_window) >= GLOBAL_HOUR_LIMIT:
+            return "The coach is busy — too many players are practicing. Try again in a few minutes."
+        if len(_session_window[session_id]) >= SESSION_HOUR_LIMIT:
+            return (
+                f"You've used all {SESSION_HOUR_LIMIT} coaching notes for this hour. "
+                "Come back soon!"
+            )
+        _global_window.append(now)
+        _session_window[session_id].append(now)
+        return None
 
 # --- FastAPI App ---
 
@@ -186,6 +221,11 @@ def get_opening(opening_id: str):
 
 @app.post("/analyze")
 def analyze(request: AnalyzeRequest):
+    sid      = request.session_id or "anonymous"
+    rate_msg = _check_and_record(sid)
+    if rate_msg:
+        raise HTTPException(status_code=429, detail=rate_msg)
+
     try:
         result = coach.analyze(
             request.opening_id,

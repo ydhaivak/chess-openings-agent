@@ -1,0 +1,185 @@
+[
+  {
+    "id": "italian_e4",
+    "desc": "Italian Game: 1.e4 — first defining move, on-plan, main line",
+    "opening_id": "italian_game",
+    "user_color": "white",
+    "moves_before": [],
+    "move": "e4",
+    "expected": {
+      "move_class": "main_line",
+      "badge": "on_plan",
+      "opening_family": "King"
+    }
+  },
+  {
+    "id": "italian_e5",
+    "desc": "Italian Game: 1...e5 — on-plan reply, main line",
+    "opening_id": "italian_game",
+    "user_color": "white",
+    "moves_before": ["e4"],
+    "move": "e5",
+    "expected": {
+      "move_class": "main_line",
+      "badge": "on_plan",
+      "opening_family": "King"
+    }
+  },
+  {
+    "id": "italian_nf3",
+    "desc": "Italian Game: 2.Nf3 — on-plan, main line",
+    "opening_id": "italian_game",
+    "user_color": "white",
+    "moves_before": ["e4", "e5"],
+    "move": "Nf3",
+    "expected": {
+      "move_class": "main_line",
+      "badge": "on_plan",
+      "opening_family": "King"
+    }
+  },
+  {
+    "id": "italian_nc6",
+    "desc": "Italian Game: 2...Nc6 — on-plan reply",
+    "opening_id": "italian_game",
+    "user_color": "white",
+    "moves_before": ["e4", "e5", "Nf3"],
+    "move": "Nc6",
+    "expected": {
+      "move_class": "main_line",
+      "badge": "on_plan"
+    }
+  },
+  {
+    "id": "italian_bc4",
+    "desc": "Italian Game: 3.Bc4 — defining move, opening fully named",
+    "opening_id": "italian_game",
+    "user_color": "white",
+    "moves_before": ["e4", "e5", "Nf3", "Nc6"],
+    "move": "Bc4",
+    "expected": {
+      "move_class": "main_line",
+      "badge": "on_plan",
+      "opening_family": "Italian"
+    }
+  },
+  {
+    "id": "london_d4",
+    "desc": "London System: 1.d4 — on-plan first move (book may call it sideline vs 1.e4)",
+    "opening_id": "london_system",
+    "user_color": "white",
+    "moves_before": [],
+    "move": "d4",
+    "expected": {
+      "move_class_any": ["main_line", "sideline"],
+      "badge": "on_plan"
+    }
+  },
+  {
+    "id": "london_d5",
+    "desc": "London System: 1...d5 — on-plan reply",
+    "opening_id": "london_system",
+    "user_color": "white",
+    "moves_before": ["d4"],
+    "move": "d5",
+    "expected": {
+      "move_class": "main_line",
+      "badge": "on_plan"
+    }
+  },
+  {
+    "id": "london_diff_order_nf3",
+    "desc": "London System: 2.Nf3 instead of Bf4 — different order deviation",
+    "opening_id": "london_system",
+    "user_color": "white",
+    "moves_before": ["d4", "d5"],
+    "move": "Nf3",
+    "expected": {
+      "move_class": "sideline",
+      "badge": "different_order"
+    }
+  },
+  {
+    "id": "caro_kann_c6",
+    "desc": "Caro-Kann: 1...c6 — on-plan defining move for Black",
+    "opening_id": "caro_kann",
+    "user_color": "black",
+    "moves_before": ["e4"],
+    "move": "c6",
+    "expected": {
+      "move_class": "sideline",
+      "badge": "on_plan"
+    }
+  },
+  {
+    "id": "caro_kann_d4",
+    "desc": "Caro-Kann: 2.d4 — opponent on-plan move",
+    "opening_id": "caro_kann",
+    "user_color": "black",
+    "moves_before": ["e4", "c6"],
+    "move": "d4",
+    "expected": {
+      "move_class": "main_line",
+      "badge": "on_plan"
+    }
+  },
+  {
+    "id": "italian_mistake_f6",
+    "desc": "Italian Game: 3...f6? — leaves e5 pawn hanging, must be classified as mistake",
+    "opening_id": "italian_game",
+    "user_color": "white",
+    "moves_before": ["e4", "e5", "Nf3", "Nc6", "Bc4"],
+    "move": "f6",
+    "expected": {
+      "move_class": "mistake",
+      "badge": null
+    }
+  },
+  {
+    "id": "scotch_mistake_b6",
+    "desc": "Scotch Game: 2...b6? — mistake must override different_order badge",
+    "opening_id": "scotch_game",
+    "user_color": "white",
+    "moves_before": ["e4", "e5", "Nf3"],
+    "move": "b6",
+    "expected": {
+      "move_class": "mistake",
+      "badge": null,
+      "must_mention_any": ["Nxe5", "wins a pawn", "win a pawn", "pawn is hanging", "undefended", "e5 pawn"]
+    }
+  },
+  {
+    "id": "vienna_nc6",
+    "desc": "Vienna Game: 2...Nc6 — recognized variation (Max Lange Defense)",
+    "opening_id": "vienna_game",
+    "user_color": "white",
+    "moves_before": ["e4", "e5", "Nc3"],
+    "move": "Nc6",
+    "expected": {
+      "move_class_any": ["main_line", "sideline"]
+    }
+  },
+  {
+    "id": "qg_albin_e5",
+    "desc": "Queen's Gambit: 2...e5 — Albin Countergambit, rare or out_of_book",
+    "opening_id": "queens_gambit",
+    "user_color": "white",
+    "moves_before": ["d4", "d5", "c4"],
+    "move": "e5",
+    "expected": {
+      "move_class_any": ["rare", "sideline", "out_of_book"]
+    }
+  },
+  {
+    "id": "scandinavian_d5",
+    "desc": "Scandinavian: 1...d5 — on-plan first Black move (book may call it sideline vs 1...e5)",
+    "opening_id": "scandinavian",
+    "user_color": "black",
+    "moves_before": ["e4"],
+    "move": "d5",
+    "expected": {
+      "move_class_any": ["main_line", "sideline"],
+      "badge": "on_plan"
+    }
+  }
+]
