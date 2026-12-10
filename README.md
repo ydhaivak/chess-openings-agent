@@ -13,13 +13,13 @@ Each coaching note takes ~3–6 seconds.
 
 1. Open the app. Under "Pick an opening" select **Italian Game**.
 2. Leave the mode toggle on **Both sides**.
-3. Play the following moves by clicking the board (you move for both colors):
+3. Play the following moves by dragging pieces on the board (you move for both colors):
    - White: **e4** → Black: **e5** → White: **Nf3** → Black: **Nc6** → White: **Bc4**
    - Then play Black's **f6**
 
 **Expected:**
 - Moves 1–5 each show a green **On plan** badge and a "X% of games" line.
-- After **f6** the badge turns red **MISTAKE**, the eval bar jumps, the note says something like "Better was: Nf6 / Bc5", and "Next ideas" shows arrows on the board pointing to White's best reply.
+- After **f6** the badge turns red **MISTAKE**, the Eval number jumps, the note says something like "Better was: Nf6 / Bc5", and "Next ideas" shows arrows on the board pointing to White's best reply.
 
 ---
 
@@ -35,7 +35,7 @@ Each coaching note takes ~3–6 seconds.
 - White's moves appear on their own without you clicking.
 - White's replies vary with real popularity (weighted by Lichess data); you won't see the same game every time.
 - The coaching note says "you" and "your opponent" instead of "White/Black".
-- The progress tracker on the left checks off defining moves as they appear.
+- The progress tracker in the opening card at the top of the coach panel checks off defining moves as they appear.
 
 ---
 
@@ -100,7 +100,7 @@ Sparring mode: popularity-weighted book move from cached Lichess tree,
 | **Guardrails** | Tools & Harnesses | `coach.py` — `check_guardrails()`: legal-move check on all SANs in the draft, opening-family name check; retries with violation list as feedback |
 | **Dynamic instructions** | Tools & Harnesses | `coach.py` — `build_coach_instructions()`: prompt built fresh from facts at request time — eval quality, repertoire note, material-threat MUST-mention, opening summary, candidate move lists |
 | **Generator/Critic** | Multi-Agent | `coach.py` — `coach_draft()` (Generator) + `critic_review()` (Critic); two independent Gemini calls, critic rejects and triggers a re-draft |
-| **Offline eval suite** | Evaluation | `eval/run_eval.py` + `eval/positions.json`: 15 known positions with deterministic checks; 6 planted-error tests with guardrail (deterministic) and critic (pass@3) |
+| **Offline eval suite** | Evaluation | `eval/run_eval.py` + `eval/positions.json`: 15 known positions with deterministic checks; 6 planted-error tests with guardrail (deterministic) and critic (pass^3) |
 
 ---
 
@@ -116,7 +116,7 @@ uv run python eval/run_eval.py
 **Results (2026-12-09, gemini-3.5-flash-lite):**
 - Position checks (move class, badge, legal moves): **63/63 (100%)**
 - Guardrail catch rate (illegal moves, wrong opening name): **3/3 (100%)**
-- Critic catch rate across 3 runs each (false eval, missing threat, praising mistake): **9/9 (100%)**
+- Critic pass^3 — caught in all 3 runs (false eval, missing threat, praising mistake): **9/9 (100%)**
 
 ---
 

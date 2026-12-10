@@ -40,7 +40,7 @@ Generated: 2026-12-09 07:08 UTC  |  Model: `vertex_ai/gemini-3.5-flash-lite`
 
 **Guardrail catch rate: 3/3 (100.0%)**
 
-### Critic (LLM, 3 runs each)
+### Critic pass^3 (caught in all 3 runs)
 
 | Error type | Run 1 | Run 2 | Run 3 | Catch rate |
 |---|---|---|---|---|
