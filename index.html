@@ -603,15 +603,21 @@ function runComputer(gen) {
     setTimeout(function() { runComputer(gen); }, 500);
     return;
   }
+  // Wait for opening info (fetched async on init); retry if not yet loaded
+  if (!_openingInfo) {
+    setTimeout(function() { runComputer(gen); }, 200);
+    return;
+  }
   var op = state.opening;
   var compColor = op.color === "white" ? "black" : "white";
   var turn = game.turn() === "w" ? "white" : "black";
   if (turn !== compColor || game.game_over()) return;
 
-  // Try the next defining move (while it's still legal in the current position)
+  // Use the authoritative defining_moves from the server (not the local constant)
+  var defMoves = _openingInfo.defining_moves;
   var n = state.movesPlayed;
-  if (n < op.moves.length) {
-    var uci  = op.moves[n];
+  if (n < defMoves.length) {
+    var uci  = defMoves[n];
     var from = uci.slice(0, 2), to = uci.slice(2, 4);
     var promo = uci.length > 4 ? uci[4] : undefined;
     var fenBefore = game.fen();
@@ -746,9 +752,14 @@ function addNoteCard(result, moverColor) {
   var altArrows  = result.arrows.filter(function(a) { return a.kind === "alternative"; });
   var nextArrows = result.arrows.filter(function(a) { return a.kind === "next_move"; });
 
-  // "Better was:" only on moves that warrant alternatives
-  var showAlts = ["mistake", "blunder", "rare", "out_of_book", "different_order"]
-    .indexOf(displayBadge) >= 0;
+  // "Better was:" only when: mistake/blunder; OR user deviated from plan; OR eval dropped ≥ 50cp
+  var isUserMove = (moverColor === state.opening.color);
+  var evalDrop   = (result.eval && result.eval.drop) ? result.eval.drop : 0;
+  var showAlts = (
+    result.move.class === "mistake" || result.move.class === "blunder" ||
+    (isUserMove && displayBadge === "different_order") ||
+    evalDrop >= 50
+  );
   if (showAlts && c.better_alternatives && c.better_alternatives.length > 0) {
     card.appendChild(chipsRow("Better was:", c.better_alternatives, "alt", altArrows));
   }

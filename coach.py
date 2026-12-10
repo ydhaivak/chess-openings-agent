@@ -461,9 +461,11 @@ def build_coach_instructions(facts: dict) -> str:
         quality = "The position is roughly balanced."
 
     rep = facts.get("repertoire", {})
+    is_user_move = facts.get("is_user_move", True)
     show_alts = (
-        facts["move_class"] in ("blunder", "mistake", "rare", "out_of_book")
-        or rep.get("deviated", False)
+        facts["move_class"] in ("blunder", "mistake")
+        or (is_user_move and rep.get("deviated", False))
+        or facts["eval_drop"] >= 50
     )
 
     # --- Repertoire note ---
