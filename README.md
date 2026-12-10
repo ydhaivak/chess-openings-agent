@@ -5,6 +5,8 @@ Opening Coach helps beginner chess players learn their first openings. Play move
 **Live:** https://chess-openings-agent-git-858340578834.us-east1.run.app (public, no sign-in required)
 Each coaching note takes ~3–6 seconds.
 
+**Demo:** https://www.loom.com/share/2c3d4eaa215040f9a8413fe34fd97060
+
 ---
 
 ## Try these 3 tasks
