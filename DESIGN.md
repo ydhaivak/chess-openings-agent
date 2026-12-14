@@ -10,7 +10,7 @@ The goal of this agent is to help users understand why a certain move was good o
 
 The main design rule, as mentioned earlier, is that the facts would have to come from code, and the words would come from the LLM. 
 
-![][image1]
+![Opening Coach pipeline](docs/pipeline.png)
 
 On each turn, the following happens over 4 steps via /analyze:
 
